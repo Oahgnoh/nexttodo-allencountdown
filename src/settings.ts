@@ -17,7 +17,6 @@ import { iconEl, normalizeIcon } from "./icons";
 import { syncContext } from "./env";
 import { cap, el, ntEl } from "./dom";
 import { canNotify, notifyEnabled, notifyTime, saveNotifyEnabled, saveNotifyTime, scheduleNotifySync, syncNotifications } from "./notify";
-import { openTimePicker } from "./time-picker";
 
 const app = document.querySelector<HTMLElement>("#app")!;
 
@@ -205,31 +204,28 @@ function notifySection(): HTMLElement {
   row.append(sw);
   card.append(row);
 
-  // 全局提醒时刻：点按整行打开简洁浮窗，常用时间一键选定，选定后即时保存并重排所有提醒
-  const timeRow = el("button", "settings-switch-row settings-time-row") as HTMLButtonElement;
-  timeRow.type = "button";
-  timeRow.setAttribute("aria-haspopup", "dialog");
-  timeRow.setAttribute("aria-label", t("notifyTime"));
+  // 全局提醒时刻：系统原生时间输入框，点开由系统弹选择器，改完即时保存并重排所有提醒
+  const timeRow = el("label", "settings-switch-row settings-time-row");
   timeRow.append(el("span", "settings-switch-main", t("notifyTime")));
-  const timeValue = el("span", "settings-time-value", notifyTimeValue);
-  timeRow.append(timeValue);
-  let timeBusy = false;
-  timeRow.addEventListener("click", async () => {
-    if (timeBusy) return;
-    timeBusy = true;
-    try {
-      const picked = await openTimePicker({ value: notifyTimeValue, title: t("pickNotifyTime") });
-      if (!picked || picked === notifyTimeValue) return;
-      await saveNotifyTime(picked);
-      notifyTimeValue = picked;
-      timeValue.textContent = picked;
-      await syncNotifications();
-    } catch (err) {
-      console.warn("[countdown] 保存提醒时间失败", err);
-    } finally {
-      timeBusy = false;
-    }
+  const timeInput = el("input", "notify-time-input") as HTMLInputElement;
+  timeInput.type = "time";
+  timeInput.value = notifyTimeValue;
+  timeInput.setAttribute("aria-label", t("notifyTime"));
+  timeInput.addEventListener("change", () => {
+    const value = notifyTimeValue || "09:00";
+    const next = timeInput.value || value;
+    if (next === value) return;
+    void saveNotifyTime(next)
+      .then(() => {
+        notifyTimeValue = next;
+        return syncNotifications();
+      })
+      .catch((err) => {
+        timeInput.value = value;
+        console.warn("[countdown] 保存提醒时间失败", err);
+      });
   });
+  timeRow.append(timeInput);
   card.append(timeRow);
   section.append(card);
   return section;

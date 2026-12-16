@@ -93,35 +93,29 @@
 /* 全局提醒时刻：与开关同一张卡片内另起一行，用分隔线隔开 */
 .settings-time-row {
   border-top: 0.5px solid var(--nt-outline-variant);
-  cursor: default;
 }
 
-/* 值以主色容器胶囊显示，和整行卡片的语言一致 */
-.settings-time-row {
-  width: 100%;
-  border: 0;
-  background: none;
-  font: inherit;
-  text-align: left;
-  -webkit-appearance: none;
-  appearance: none;
-}
-
-.settings-time-value {
+/* 系统原生时间输入框：跟随主题，和设置页其它控件同一语言 */
+.notify-time-input {
   flex: none;
-  min-width: 68px;
-  padding: 7px 12px;
-  border-radius: var(--nt-radius-button);
-  background: var(--nt-primary-container);
-  color: var(--nt-on-primary-container);
+  width: 104px;
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--nt-outline-variant);
+  border-radius: var(--nt-radius-small);
+  background: var(--nt-surface-low, var(--nt-surface));
+  color: var(--nt-text);
+  font-family: var(--nt-font);
   font-size: 15px;
-  font-weight: 600;
   font-variant-numeric: tabular-nums;
   text-align: center;
+  cursor: pointer;
+  /* 让原生时间控件的图标与深浅色主题一致 */
+  color-scheme: light;
 }
 
-.settings-time-row:active .settings-time-value {
-  opacity: 0.8;
+:root[data-scheme="dark"] .notify-time-input {
+  color-scheme: dark;
 }
 
 .settings-card {
@@ -439,210 +433,3 @@
   }
 }
 
-/* ============================================================
-   提醒时间选择浮窗：居中卡片，大号可点读数 + 常用时间一键选定。
-   仅用 --nt-* 主题变量，与 NextTodo 卡片、选项菜单同一语言。
-   ============================================================ */
-.overlay.time-picker-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 24px 16px;
-  background: color-mix(in srgb, var(--nt-text) 32%, transparent);
-}
-
-.overlay.time-picker-overlay.closing {
-  opacity: 0;
-  transition: opacity 0.14s;
-}
-
-.time-picker-dialog {
-  width: min(100%, 340px);
-  max-height: 100%;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 4px 20px 20px;
-  border-radius: var(--nt-radius);
-  background: var(--nt-surface);
-  box-shadow: 0 12px 40px color-mix(in srgb, var(--nt-text) 24%, transparent);
-}
-
-/* 头部：标题 + 圆形关闭按钮，自包含，不依赖主页 style.css */
-.time-picker-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 52px;
-  margin-right: -10px;
-}
-
-.time-picker-title {
-  margin: 0;
-  font-size: 17px;
-  font-weight: 600;
-  line-height: 1.4;
-  color: var(--nt-text);
-}
-
-.time-picker-close {
-  flex: none;
-  width: 44px;
-  height: 44px;
-  min-height: 44px;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: none;
-  color: var(--nt-text-variant);
-  cursor: pointer;
-  -webkit-appearance: none;
-  appearance: none;
-}
-
-.time-picker-close:active {
-  background: var(--nt-press);
-}
-
-@media (hover: hover) {
-  .time-picker-close:hover {
-    background: var(--nt-press);
-    color: var(--nt-text);
-  }
-}
-
-/* 大号读数：时、分是可点按钮，点击弹出宿主原生选项菜单 */
-.time-readout {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  padding: 0 0 10px;
-  font-variant-numeric: tabular-nums;
-}
-
-.time-readout-num {
-  min-width: 84px;
-  height: 64px;
-  padding: 0 8px;
-  border: 0;
-  border-radius: var(--nt-radius-small);
-  background: var(--nt-surface-low, var(--nt-surface));
-  color: var(--nt-primary);
-  font-family: var(--nt-font);
-  font-size: 36px;
-  font-weight: 700;
-  line-height: 1;
-  letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
-  cursor: pointer;
-  -webkit-appearance: none;
-  appearance: none;
-  transition: background 0.15s, color 0.15s;
-}
-
-.time-readout-num:active {
-  background: var(--nt-primary-container);
-  color: var(--nt-on-primary-container);
-}
-
-@media (hover: hover) {
-  .time-readout-num:hover {
-    background: var(--nt-primary-container);
-    color: var(--nt-on-primary-container);
-  }
-}
-
-.time-readout-colon {
-  font-size: 30px;
-  font-weight: 600;
-  color: var(--nt-text-variant);
-}
-
-.time-picker-hint {
-  margin: 0 0 16px;
-  text-align: center;
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--nt-text-variant);
-}
-
-/* 常用时间：3 列胶囊，点一下即选定；与当前值一致的项高亮 */
-.time-quick {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-}
-
-.time-quick-chip {
-  height: 40px;
-  padding: 0 4px;
-  border: 0;
-  border-radius: var(--nt-radius-button);
-  background: var(--nt-surface-low, var(--nt-surface));
-  color: var(--nt-text);
-  font-family: var(--nt-font);
-  font-size: 15px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  cursor: pointer;
-  -webkit-appearance: none;
-  appearance: none;
-  transition: background 0.15s, color 0.15s, opacity 0.15s;
-}
-
-.time-quick-chip.selected {
-  background: var(--nt-primary-container);
-  color: var(--nt-on-primary-container);
-  font-weight: 600;
-}
-
-.time-quick-chip:active {
-  opacity: 0.85;
-}
-
-.time-picker-actions {
-  display: flex;
-  gap: 12px;
-  padding-top: 16px;
-}
-
-/* 两个操作按钮各占一半，沿用设置页按钮的写法（主色实心 / 次色容器） */
-.time-picker-actions button {
-  flex: 1 1 0;
-  min-width: 0;
-  height: 44px;
-  min-height: 44px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0 16px;
-  border: 0;
-  border-radius: var(--nt-radius-button);
-  font-family: var(--nt-font);
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 1;
-  cursor: pointer;
-  -webkit-appearance: none;
-  appearance: none;
-  transition: opacity 0.15s;
-}
-
-.time-picker-actions button:active {
-  opacity: 0.85;
-}
-
-.time-picker-cancel {
-  background: var(--nt-surface-container, var(--nt-surface-low));
-  color: var(--nt-text);
-}
-
-.time-picker-confirm {
-  background: var(--nt-primary);
-  color: var(--nt-on-primary);
-}
