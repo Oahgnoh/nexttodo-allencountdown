@@ -6,10 +6,10 @@
 
 import { type Entry, type Reminder, dateStr, loadEntries, nextOccurrenceOf, todayStart } from "./model";
 import { t } from "./i18n";
+import { normalizeTime, parseTime } from "./time";
 
 const SWITCH_KEY = "pref/notify";
 const TIME_KEY = "pref/notify-time";
-const DEFAULT_TIME = "09:00";
 const PLANNED_KEY = "remind/planned";
 /** 每台设备最多 20 条待发通知，优先排最近的。 */
 const MAX_NOTICES = 20;
@@ -18,35 +18,18 @@ const WINDOW_MS = 29 * 24 * 60 * 60 * 1000;
 /** 提前量不足 1 分钟的当作已过，避免「立即弹出」。 */
 const MIN_LEAD_MS = 60 * 1000;
 
-/** 把 "HH:MM" 拆成时、分；非法值回退到默认 09:00。 */
-function parseTime(raw: unknown): [number, number] {
-  if (typeof raw === "string") {
-    const m = /^(\d{1,2}):(\d{2})$/.exec(raw);
-    if (m) {
-      const h = Number(m[1]);
-      const min = Number(m[2]);
-      if (h >= 0 && h <= 23 && min >= 0 && min <= 59) return [h, min];
-    }
-  }
-  return [9, 0];
-}
-
 /** 读取全局提醒时刻，返回规范化的 "HH:MM"。老用户或未设置过一律 09:00。 */
 export async function notifyTime(): Promise<string> {
   try {
-    const raw = await nt.storage.get(TIME_KEY);
-    const [h, min] = parseTime(raw);
-    return `${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")}`;
+    return normalizeTime(await nt.storage.get(TIME_KEY));
   } catch {
-    return DEFAULT_TIME;
+    return normalizeTime(null);
   }
 }
 
-/** 保存全局提醒时刻，规范化后写入（输入框被清空时回退默认）。 */
+/** 保存全局提醒时刻，规范化后写入（非法值回退默认）。 */
 export async function saveNotifyTime(value: string): Promise<void> {
-  const [h, min] = parseTime(value);
-  const normalized = `${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")}`;
-  await nt.storage.set(TIME_KEY, normalized);
+  await nt.storage.set(TIME_KEY, normalizeTime(value));
 }
 
 interface Plan {

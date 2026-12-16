@@ -96,25 +96,32 @@
   cursor: default;
 }
 
-.notify-time-input {
-  flex: none;
-  width: 96px;
-  min-height: 40px;
-  padding: 0 8px;
-  border: 1px solid var(--nt-outline-variant);
-  border-radius: var(--nt-radius-small);
-  background: var(--nt-surface-low, var(--nt-surface));
-  color: var(--nt-text);
-  font-size: 15px;
-  font-variant-numeric: tabular-nums;
-  text-align: center;
-  cursor: pointer;
-  /* 让原生时间控件的图标与深浅色主题一致 */
-  color-scheme: light;
+/* 值以主色容器胶囊显示，和整行卡片的语言一致 */
+.settings-time-row {
+  width: 100%;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  -webkit-appearance: none;
+  appearance: none;
 }
 
-:root[data-scheme="dark"] .notify-time-input {
-  color-scheme: dark;
+.settings-time-value {
+  flex: none;
+  min-width: 68px;
+  padding: 7px 12px;
+  border-radius: var(--nt-radius-button);
+  background: var(--nt-primary-container);
+  color: var(--nt-on-primary-container);
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.settings-time-row:active .settings-time-value {
+  opacity: 0.8;
 }
 
 .settings-card {
@@ -430,4 +437,257 @@
   .settings-row .restore-btn {
     margin-left: auto;
   }
+}
+
+/* ============================================================
+   提醒时间选择器：与插件表单 sheet 相同的弹层语言（overlay + sheet）
+   双列滚轮 + 中央高亮条 + 取消/确定，仅用 --nt-* 主题变量。
+   ============================================================ */
+.overlay.time-picker-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: color-mix(in srgb, var(--nt-text) 32%, transparent);
+}
+
+.overlay.time-picker-overlay.closing {
+  opacity: 0;
+  transition: opacity 0.14s;
+}
+
+.sheet.time-picker-sheet {
+  width: min(100%, 480px);
+  max-height: min(88vh, 620px);
+  display: flex;
+  flex-direction: column;
+  margin: 0 auto;
+  border-radius: var(--nt-radius) var(--nt-radius) 0 0;
+  background: var(--nt-surface);
+  box-shadow: 0 -8px 32px color-mix(in srgb, var(--nt-text) 18%, transparent);
+}
+
+@media (min-width: 600px) {
+  .overlay.time-picker-overlay {
+    align-items: center;
+  }
+  .sheet.time-picker-sheet {
+    border-radius: var(--nt-radius);
+    margin: var(--nt-space);
+  }
+}
+
+/* 头部：与插件表单 sheet 相同的排布，此处自包含，不依赖主页 style.css */
+.time-picker-sheet .sheet-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 10px 6px 20px;
+}
+
+.time-picker-sheet .sheet-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--nt-text);
+}
+
+.time-picker-sheet .sheet-close {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--nt-text-variant);
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.time-picker-sheet .sheet-close:active {
+  background: var(--nt-press);
+}
+
+@media (hover: hover) {
+  .time-picker-sheet .sheet-close:hover {
+    background: var(--nt-press);
+    color: var(--nt-text);
+  }
+}
+
+.time-picker-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px 20px 20px;
+}
+
+.time-readout {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 6px;
+  padding: 4px 0 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.time-readout-num {
+  font-size: 40px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: var(--nt-primary);
+}
+
+.time-readout-colon {
+  font-size: 34px;
+  font-weight: 600;
+  color: var(--nt-text-variant);
+}
+
+.time-wheels {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  gap: 8px;
+  height: 220px;
+  border-radius: var(--nt-radius);
+  background: var(--nt-surface-low, var(--nt-surface));
+  overflow: hidden;
+}
+
+.time-highlight {
+  position: absolute;
+  top: 88px;
+  left: 8px;
+  right: 8px;
+  height: 44px;
+  border-radius: var(--nt-radius-small);
+  background: var(--nt-primary-container);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.time-wheel {
+  position: relative;
+  z-index: 1;
+  flex: 1 1 0;
+  max-width: 140px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+  text-align: center;
+}
+
+.time-wheel::-webkit-scrollbar {
+  display: none;
+}
+
+.time-wheel-pad {
+  flex: none;
+}
+
+.time-wheel-item {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--nt-text-variant);
+  font-family: var(--nt-font);
+  font-size: 20px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  scroll-snap-align: center;
+  -webkit-appearance: none;
+  appearance: none;
+  transition: color 0.15s, font-weight 0.15s;
+}
+
+.time-wheel-item.selected {
+  color: var(--nt-on-primary-container);
+  font-weight: 700;
+  font-size: 22px;
+}
+
+.time-wheel-sep {
+  position: relative;
+  z-index: 1;
+  align-self: center;
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--nt-text-variant);
+  pointer-events: none;
+}
+
+.time-wheel-labels {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 0 4px;
+}
+
+.time-wheel-label {
+  flex: 1 1 0;
+  max-width: 140px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--nt-text-variant);
+}
+
+.time-picker-actions {
+  display: flex;
+  gap: 12px;
+  padding-top: 16px;
+}
+
+/* 两个操作按钮各占一半，沿用设置页按钮的写法（主色实心 / 次色容器） */
+.time-picker-actions button {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--nt-radius-button);
+  font-family: var(--nt-font);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+  transition: opacity 0.15s;
+}
+
+.time-picker-actions button:active {
+  opacity: 0.85;
+}
+
+.time-picker-cancel {
+  background: var(--nt-surface-container, var(--nt-surface-low));
+  color: var(--nt-text);
+}
+
+.time-picker-confirm {
+  background: var(--nt-primary);
+  color: var(--nt-on-primary);
 }
