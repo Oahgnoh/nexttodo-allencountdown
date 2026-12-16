@@ -1,0 +1,377 @@
+/** 数据模型、本地日期计算与 nt.storage 读写。 */
+
+import { normalizeIcon } from "./icons";
+
+export type EntryType = "anniversary" | "countdown" | "birthday";
+export type Repeat = "none" | "daily" | "weekly" | "monthly" | "yearly";
+/** 条目配色：5 个主题图表色 + 3 个由主题变量派生的颜色；默认按类型取（纪念日橙、倒数日绿、生日紫）。 */
+export type EntryColor = "blue" | "teal" | "green" | "orange" | "red" | "pink" | "purple" | "indigo";
+/** 按色相环相邻排列：蓝 → 靛蓝 → 紫 → 粉 → 红 → 橙 → 绿 → 青，相邻颜色最接近。 */
+export const ENTRY_COLORS: EntryColor[] = ["blue", "indigo", "purple", "pink", "red", "orange", "green", "teal"];
+/** 纪念日的展示方式：up 正计时（累计已过天数，默认），down 倒计时（距下一次周年）。 */
+export type Timing = "up" | "down";
+/** 图标底色形状：circle 圆形（默认），rounded 大圆角方形。 */
+export type IconShape = "circle" | "rounded";
+export const ICON_SHAPES: IconShape[] = ["circle", "rounded"];
+
+export interface Entry {
+  id: string;
+  type: EntryType;
+  icon: string;
+  color: EntryColor;
+  shape: IconShape;
+  name: string;
+  note: string;
+  date: string;
+  repeat: Repeat;
+  timing: Timing;
+  pinned: boolean;
+  archived: boolean;
+  order: number;
+  createdAt: number;
+}
+
+const PREFIX = "entry/";
+/** 排序分组基准：未到/已过都排在即将到来之后，避免两类天数混排。 */
+const PAST_BASE = 1_000_000;
+
+function isEntry(v: unknown): v is Entry {
+  if (!v || typeof v !== "object") return false;
+  const e = v as Record<string, unknown>;
+  return (
+    typeof e.id === "string" &&
+    typeof e.name === "string" &&
+    typeof e.date === "string" &&
+    (e.type === "anniversary" || e.type === "countdown" || e.type === "birthday")
+  );
+}
+
+/** 读取所有条目；顺便把旧数据补成当前格式（旧 remind 字段与未知字段会被自然丢弃）。 */
+export async function loadEntries(): Promise<Entry[]> {
+  const keys = (await nt.storage.keys()).filter((key) => key.startsWith(PREFIX));
+  // 并行读取，避免条目多时逐个等待造成 N+1 往返。
+  const values = await Promise.all(keys.map((key) => nt.storage.get(key)));
+  const entries: Entry[] = [];
+  for (const raw of values) {
+    if (isEntry(raw)) entries.push(migrate(raw));
+  }
+  entries.sort((a, b) => a.order - b.order);
+  return entries;
+}
+
+function migrate(e: Entry): Entry {
+  const today = todayStart();
+  // 重复只对倒数日有意义：生日固定每年；纪念日只有「每年（周年）」与非重复两档。
+  const repeat: Repeat =
+    e.type === "birthday"
+      ? "yearly"
+      : e.type === "anniversary"
+        ? e.repeat === "yearly" ? "yearly" : "none"
+        : normalizeRepeat(e.repeat);
+  return {
+    id: e.id,
+    type: e.type,
+    icon: normalizeIcon(e.icon || "", defaultIcon(e.type)),
+    color: normalizeColor(e.color, e.type),
+    shape: normalizeShape(e.shape),
+    name: e.name,
+    note: typeof e.note === "string" ? e.note : "",
+    // 旧数据或损坏数据兜底为今天，避免出现 NaN / 1900 年
+    date: isValidDate(e.date) ? e.date : dateStr(today),
+    repeat,
+    // 倒计时（距下一次周年）只对每年重复的纪念日有意义，其余一律归正计时
+    timing: e.type === "anniversary" && repeat === "yearly" && e.timing === "down" ? "down" : "up",
+    pinned: e.pinned === true,
+    archived: e.archived === true,
+    order: typeof e.order === "number" ? e.order : 0,
+    createdAt: typeof e.createdAt === "number" ? e.createdAt : Date.now(),
+  };
+}
+
+function normalizeRepeat(r: unknown): Repeat {
+  return r === "daily" || r === "weekly" || r === "monthly" || r === "yearly" || r === "none" ? r : "none";
+}
+
+/** 存储格式版本：v5 增加备注 note 与归档 archived（旧数据缺省为空 / 未归档）。 */
+export const ENTRY_SCHEMA = 5;
+
+/** 写出存储时的字段清单集中在这里，避免 saveEntry 与 migrate 各维护一份。 */
+function toStored(e: Entry) {
+  return {
+    v: ENTRY_SCHEMA,
+    id: e.id,
+    type: e.type,
+    icon: e.icon,
+    color: e.color,
+    shape: e.shape,
+    name: e.name,
+    note: e.note,
+    date: e.date,
+    repeat: e.repeat,
+    timing: e.timing,
+    pinned: e.pinned,
+    archived: e.archived,
+    order: e.order,
+    createdAt: e.createdAt,
+  };
+}
+
+export async function saveEntry(e: Entry): Promise<void> {
+  await nt.storage.set(PREFIX + e.id, toStored(e));
+}
+
+export async function removeEntry(id: string): Promise<void> {
+  await nt.storage.remove(PREFIX + id);
+}
+
+export function defaultIcon(type: EntryType): string {
+  return type === "birthday" ? "gift" : type === "countdown" ? "clock" : "heart";
+}
+
+/** 各类型原来的默认配色：确认旧数据迁移后外观与之前一致。 */
+export function defaultColor(type: EntryType): EntryColor {
+  return type === "birthday" ? "purple" : type === "countdown" ? "green" : "orange";
+}
+
+/** 配色兜底：缺失或未知值按类型取默认色。 */
+export function normalizeColor(color: unknown, type: EntryType): EntryColor {
+  return (ENTRY_COLORS as unknown[]).includes(color) ? (color as EntryColor) : defaultColor(type);
+}
+
+/** 形状兜底：缺失或未知值一律按圆形（旧数据保持原样）。 */
+export function normalizeShape(shape: unknown): IconShape {
+  return shape === "rounded" ? "rounded" : "circle";
+}
+
+/** 生日强制按年循环，其余按用户设置。 */
+export function effectiveRepeat(e: Entry): Repeat {
+  return e.type === "birthday" ? "yearly" : e.repeat;
+}
+
+export function newEntry(type: EntryType, order: number): Entry {
+  return {
+    id: nt.id(),
+    type,
+    icon: defaultIcon(type),
+    color: defaultColor(type),
+    shape: "circle",
+    name: "",
+    note: "",
+    date: dateStr(todayStart()),
+    repeat: type === "birthday" ? "yearly" : "none",
+    timing: "up",
+    pinned: false,
+    archived: false,
+    order,
+    createdAt: Date.now(),
+  };
+}
+
+export function pad(n: number): string {
+  return String(n).padStart(2, "0");
+}
+
+export function dateStr(d: Date): string {
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/** 校验 YYYY-MM-DD 且是真实存在的本地日期（拒绝 2024-02-31 这类会被自动进位的值）。 */
+export function isValidDate(s: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const [y, m, d] = s.split("-").map(Number);
+  if (y < 1900 || y > 9999 || m < 1 || m > 12 || d < 1 || d > 31) return false;
+  const t = new Date(y, m - 1, d);
+  return t.getFullYear() === y && t.getMonth() === m - 1 && t.getDate() === d;
+}
+
+/** 本地"今天"零点。日期一律用本地年月日，绝不 toISOString()。 */
+export function todayStart(): Date {
+  const n = new Date();
+  return new Date(n.getFullYear(), n.getMonth(), n.getDate());
+}
+
+/** 解析 YYYY-MM-DD 为本地零点日期。 */
+export function parseDate(s: string): Date {
+  const [y, m, d] = s.split("-").map(Number);
+  return new Date(y, (m || 1) - 1, d || 1);
+}
+
+/** 日历天差 b - a（按本地年月日，忽略时分与夏令时）。 */
+export function diffDays(a: Date, b: Date): number {
+  const ua = Date.UTC(a.getFullYear(), a.getMonth(), a.getDate());
+  const ub = Date.UTC(b.getFullYear(), b.getMonth(), b.getDate());
+  return Math.round((ub - ua) / 86400000);
+}
+
+function lastDayOfMonth(y: number, m: number): number {
+  return new Date(y, m + 1, 0).getDate();
+}
+
+function clampMD(y: number, m: number, day: number): Date {
+  return new Date(y, m, Math.min(day, lastDayOfMonth(y, m)));
+}
+
+/** 某年里的"同月同日"，2/29 在非闰年落到 2/28（与 occurrenceOnOrAfter 一致）。 */
+function sameMonthDay(year: number, month: number, day: number): Date {
+  return clampMD(year, month, day);
+}
+
+export function addDays(day: Date, n: number): Date {
+  return new Date(day.getFullYear(), day.getMonth(), day.getDate() + n);
+}
+
+/** 返回 >= from（零点）的下一次发生日；none 直接返回原始日期。 */
+export function occurrenceOnOrAfter(base: Date, repeat: Repeat, from: Date): Date {
+  const f = new Date(from.getFullYear(), from.getMonth(), from.getDate());
+  if (repeat === "none") return base;
+  if (repeat === "daily") return f.getTime() < base.getTime() ? new Date(base) : f;
+  if (repeat === "weekly") {
+    const diff = diffDays(base, f);
+    return diff <= 0 ? new Date(base) : addDays(base, Math.ceil(diff / 7) * 7);
+  }
+  if (repeat === "monthly") {
+    let y = f.getFullYear();
+    let m = f.getMonth();
+    let t = clampMD(y, m, base.getDate());
+    if (t.getTime() < f.getTime()) {
+      m += 1;
+      if (m > 11) { m = 0; y += 1; }
+      t = clampMD(y, m, base.getDate());
+    }
+    return t.getTime() < base.getTime() ? new Date(base) : t;
+  }
+  let y = f.getFullYear();
+  let t = sameMonthDay(y, base.getMonth(), base.getDate());
+  if (t.getTime() < f.getTime()) {
+    y += 1;
+    t = sameMonthDay(y, base.getMonth(), base.getDate());
+  }
+  return t.getTime() < base.getTime() ? new Date(base) : t;
+}
+
+/** 从 base 到 today 已满的整年数（同月同日按 2/29 -> 2/28 规则）。 */
+function fullYears(base: Date, today: Date): number {
+  let years = today.getFullYear() - base.getFullYear();
+  if (diffDays(sameMonthDay(today.getFullYear(), base.getMonth(), base.getDate()), today) < 0) years -= 1;
+  return Math.max(0, years);
+}
+
+export interface Display {
+  number: string;
+  captionKey: "accumulated" | "remaining" | "elapsed" | "today" | "notYet" | "years" | "toYears";
+  captionArg?: number;
+  target: Date;
+  sortValue: number;
+}
+
+/** 计算列表项的展示数据。sortValue：今天=0，即将到来按剩余天数升序，已过/累计排在最后。 */
+export function displayOf(e: Entry, today: Date): Display {
+  const base = parseDate(e.date);
+  const repeat = effectiveRepeat(e);
+
+  if (e.type === "anniversary") {
+    const accumulated = diffDays(base, today);
+    if (accumulated < 0) {
+      const remaining = -accumulated;
+      return { number: String(remaining), captionKey: "notYet", target: base, sortValue: remaining };
+    }
+    const years = repeat === "yearly" ? fullYears(base, today) : 0;
+    const captionKey: Display["captionKey"] = years > 0 ? "years" : accumulated === 0 ? "today" : "accumulated";
+    if (accumulated === 0) {
+      return {
+        number: "",
+        captionKey,
+        captionArg: years > 0 ? years : undefined,
+        target: base,
+        sortValue: 0,
+      };
+    }
+    return {
+      number: String(accumulated),
+      captionKey,
+      captionArg: years > 0 ? years : undefined,
+      target: base,
+      sortValue: PAST_BASE + accumulated,
+    };
+  }
+
+  // countdown / birthday：都显示到目标日的剩余天数
+  const target = occurrenceOnOrAfter(base, repeat, today);
+  const remaining = diffDays(today, target);
+  if (repeat === "none" && remaining < 0) {
+    const elapsed = -remaining;
+    return { number: String(elapsed), captionKey: "elapsed", target, sortValue: PAST_BASE + elapsed };
+  }
+  if (remaining === 0) {
+    return { number: "", captionKey: "today", target, sortValue: 0 };
+  }
+  return { number: String(remaining), captionKey: "remaining", target, sortValue: remaining };
+}
+
+/**
+ * 主页卡片右侧的展示数据：仅纪念日的倒计时模式与 displayOf 不同
+ * （显示距离下一次周年还有多少天），其余情况与 displayOf 完全一致。
+ * 排序值、详情页与表单摘要仍使用 displayOf，不受展示方式影响。
+ */
+export function cardDisplayOf(e: Entry, today: Date): Display {
+  const base = displayOf(e, today);
+  // 倒计时（距下一次周年）只对每年重复的纪念日生效；不重复的纪念日按累计天数展示
+  if (e.type !== "anniversary" || e.timing !== "down" || effectiveRepeat(e) !== "yearly") return base;
+  const next = nextAnniversaryOf(e, today);
+  // 起始日还没到（尚无周年）或数据异常时，沿用「未到」的剩余天数
+  if (!next || next.years === 0) return base;
+  if (next.days === 0) {
+    return { ...base, number: "", captionKey: "years", captionArg: next.years };
+  }
+  return { ...base, number: String(next.days), captionKey: "toYears", captionArg: next.years };
+}
+
+export interface NextAnniversary {
+  /** 距第几周年；起始日尚未到时为 0（下一次就是起始日）。 */
+  years: number;
+  date: Date;
+  /** 距今天的天数；恰逢周年当天为 0。 */
+  days: number;
+}
+
+/**
+ * 纪念日的下一次周年：严格晚于今天的下一次同月同日（2/29 在非闰年落 2/28）。
+ * 起始日还没到时，下一次纪念日就是起始日本身（years = 0）。
+ */
+export function nextAnniversaryOf(e: Entry, today: Date): NextAnniversary | null {
+  if (e.type !== "anniversary") return null;
+  const base = parseDate(e.date);
+  if (base.getTime() > today.getTime()) {
+    return { years: 0, date: base, days: diffDays(today, base) };
+  }
+  // 今天恰好是某一周年（不含起始日当天）：当天即第 N 周年
+  const todayOrdinal = today.getFullYear() - base.getFullYear();
+  const thisYear = sameMonthDay(today.getFullYear(), base.getMonth(), base.getDate());
+  if (todayOrdinal >= 1 && diffDays(thisYear, today) === 0) {
+    return { years: todayOrdinal, date: today, days: 0 };
+  }
+  let y = today.getFullYear();
+  let next = thisYear;
+  if (next.getTime() <= today.getTime()) {
+    y += 1;
+    next = sameMonthDay(y, base.getMonth(), base.getDate());
+  }
+  return { years: next.getFullYear() - base.getFullYear(), date: next, days: diffDays(today, next) };
+}
+
+/** 周岁年龄（生日用）。2/29 生日在非闰年按 2/28 计。 */
+export function ageOf(e: Entry, today: Date): number | null {
+  if (e.type !== "birthday") return null;
+  const base = parseDate(e.date);
+  if (base.getTime() > today.getTime()) return null;
+  const age = fullYears(base, today);
+  return age >= 0 ? age : null;
+}
+
+/** 下一次生日当天将满的周岁；今天就是生日时等于当前周岁。非生日或出生日期在未来为 null。 */
+export function nextAgeOf(e: Entry, today: Date): number | null {
+  const age = ageOf(e, today);
+  if (age === null) return null;
+  const next = occurrenceOnOrAfter(parseDate(e.date), "yearly", today);
+  return diffDays(today, next) > 0 ? age + 1 : age;
+}

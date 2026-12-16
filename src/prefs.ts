@@ -1,0 +1,46 @@
+/** 本地偏好：上次浏览的分类与上次选择的图标形状，存在插件自己的存储里。归档已移到设置页，旧偏好里的 archived 会回退到「所有」。 */
+
+import type { IconShape } from "./model";
+
+export type Filter = "all" | "anniversary" | "countdown" | "birthday";
+
+const FILTER_KEY = "pref/filter";
+const SHAPE_KEY = "pref/shape";
+export const FILTERS: Filter[] = ["all", "anniversary", "countdown", "birthday"];
+
+let storedFilter: Filter = "all";
+let storedShape: IconShape = "circle";
+
+function isFilter(v: unknown): v is Filter {
+  return typeof v === "string" && (FILTERS as string[]).includes(v);
+}
+
+/** 启动时读取；读取失败退回默认值，不阻塞界面。 */
+export async function loadPrefs(): Promise<void> {
+  const [f, s] = await Promise.all([
+    nt.storage.get(FILTER_KEY).catch(() => undefined),
+    nt.storage.get(SHAPE_KEY).catch(() => undefined),
+  ]);
+  storedFilter = isFilter(f) ? f : "all";
+  storedShape = s === "rounded" ? "rounded" : "circle";
+}
+
+export function savedFilter(): Filter {
+  return storedFilter;
+}
+
+export function saveFilter(f: Filter): void {
+  storedFilter = f;
+  void nt.storage.set(FILTER_KEY, f).catch(() => {});
+}
+
+/** 新建时默认采用的图标形状：上一次在表单里选过的形状，缺省为圆形。 */
+export function savedShape(): IconShape {
+  return storedShape;
+}
+
+export function saveShape(shape: IconShape): void {
+  if (storedShape === shape) return;
+  storedShape = shape;
+  void nt.storage.set(SHAPE_KEY, shape).catch(() => {});
+}

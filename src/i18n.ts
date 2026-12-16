@@ -1,0 +1,259 @@
+/** 中英文案。界面跟随 nt.context.language。 */
+
+export type Lang = "zh" | "en";
+
+export function lang(): Lang {
+  return nt.context.language === "en" ? "en" : "zh";
+}
+
+type Pair = [string, string];
+
+const DICT: Record<string, Pair> = {
+  tabAll: ["所有", "All"],
+  tabAnniversary: ["纪念日", "Anniversary"],
+  tabCountdown: ["倒数日", "Countdown"],
+  tabBirthday: ["生日", "Birthday"],
+  // 窄屏英文：原生分段控件五列等宽，长词会被裁切，改用通用缩写
+  tabAllShort: ["所有", "All"],
+  tabAnniversaryShort: ["纪念日", "Anniv."],
+  tabCountdownShort: ["倒数日", "D-Day"],
+  tabBirthdayShort: ["生日", "Bday"],
+  // 卡片副标签：只说明语义，不再重复大数字
+  labelAccumulated: ["累计", "so far"],
+  labelRemaining: ["剩余", "left"],
+  labelElapsed: ["已过", "ago"],
+  labelNotYet: ["未到", "upcoming"],
+  today: ["就是今天", "Today"],
+  years: ["第 {n} 周年", "Year {n}"],
+  yearsOld: ["{n} 周岁", "Age {n}"],
+  add: ["新建", "New"],
+  edit: ["编辑", "Edit"],
+  createAnniversary: ["新建纪念日", "New anniversary"],
+  createCountdown: ["新建倒数日", "New countdown"],
+  createBirthday: ["新建生日", "New birthday"],
+  editAnniversary: ["编辑纪念日", "Edit anniversary"],
+  editCountdown: ["编辑倒数日", "Edit countdown"],
+  editBirthday: ["编辑生日", "Edit birthday"],
+  typeAnniversary: ["纪念日", "Anniversary"],
+  typeCountdown: ["倒数日", "Countdown"],
+  typeBirthday: ["生日", "Birthday"],
+  icon: ["图标", "Icon"],
+  // 图标选择面板的无障碍名称
+  "icon:heart": ["爱心", "Heart"],
+  "icon:heart-pulse": ["健康", "Health"],
+  "icon:users": ["家人", "Family"],
+  "icon:baby": ["宝宝", "Baby"],
+  "icon:paw-print": ["宠物", "Pet"],
+  "icon:flower-2": ["花朵", "Flower"],
+  "icon:gift": ["礼物", "Gift"],
+  "icon:cake": ["蛋糕", "Cake"],
+  "icon:party-popper": ["庆祝", "Celebrate"],
+  "icon:gem": ["珍贵", "Gem"],
+  "icon:sparkles": ["闪光", "Sparkles"],
+  "icon:star": ["星星", "Star"],
+  "icon:calendar": ["日历", "Calendar"],
+  "icon:calendar-heart": ["重要日子", "Special day"],
+  "icon:clock": ["时钟", "Clock"],
+  "icon:timer": ["计时", "Timer"],
+  "icon:hourglass": ["沙漏", "Hourglass"],
+  "icon:alarm-clock": ["闹钟", "Alarm"],
+  "icon:flag": ["里程碑", "Milestone"],
+  "icon:trophy": ["成就", "Trophy"],
+  "icon:award": ["荣誉", "Award"],
+  "icon:medal": ["奖章", "Medal"],
+  "icon:target": ["目标", "Goal"],
+  "icon:rocket": ["启程", "Launch"],
+  "icon:flame": ["坚持", "Streak"],
+  "icon:zap": ["闪电", "Bolt"],
+  "icon:bell": ["提醒", "Reminder"],
+  "icon:coffee": ["咖啡", "Coffee"],
+  "icon:utensils": ["美食", "Food"],
+  "icon:shopping-cart": ["购物", "Shopping"],
+  "icon:wallet": ["钱包", "Wallet"],
+  "icon:piggy-bank": ["储蓄", "Savings"],
+  "icon:plane": ["旅行", "Travel"],
+  "icon:car": ["汽车", "Car"],
+  "icon:train-front": ["火车", "Train"],
+  "icon:ship": ["邮轮", "Cruise"],
+  "icon:bike": ["骑行", "Cycling"],
+  "icon:map-pin": ["地点", "Place"],
+  "icon:house": ["家", "Home"],
+  "icon:tent": ["露营", "Camping"],
+  "icon:mountain": ["登山", "Mountain"],
+  "icon:camera": ["拍照", "Photo"],
+  "icon:palette": ["画画", "Art"],
+  "icon:eighth-notes": ["音乐", "Music"],
+  "icon:gamepad-2": ["游戏", "Gaming"],
+  "icon:book-open": ["阅读", "Reading"],
+  "icon:graduation-cap": ["毕业", "Graduation"],
+  "icon:lightbulb": ["想法", "Idea"],
+  "icon:briefcase": ["工作", "Work"],
+  "icon:laptop": ["电脑", "Tech"],
+  "icon:code": ["编程", "Code"],
+  "icon:dumbbell": ["健身", "Fitness"],
+  "icon:pill": ["药物", "Medicine"],
+  "icon:stethoscope": ["体检", "Checkup"],
+  "icon:shirt": ["穿搭", "Outfit"],
+  "icon:wrench": ["手工", "DIY"],
+  "icon:leaf": ["自然", "Nature"],
+  "icon:sun": ["晴天", "Sunny"],
+  "icon:moon": ["夜晚", "Night"],
+  "icon:snowflake": ["冬天", "Winter"],
+  name: ["名称", "Name"],
+  namePlaceholder: ["给它起个名字", "Give it a name"],
+  note: ["备注", "Note"],
+  notePlaceholder: ["添加备注（可选）", "Add a note (optional)"],
+  date: ["日期", "Date"],
+  // 详情页的日期行标签
+  startDate: ["起始日", "Start date"],
+  targetDate: ["目标日", "Target date"],
+  nextOccurrence: ["下一次", "Next"],
+  nextBirthday: ["下次生日", "Next birthday"],
+  birthDate: ["出生日期", "Birth date"],
+  nextAnniversary: ["距 {n} 周年纪念日", "To year {n}"],
+  toYears: ["距 {n} 周年", "To year {n}"],
+  timing: ["计时方式", "Timing"],
+  timingUp: ["正计时", "Count up"],
+  timingDown: ["倒计时", "Count down"],
+  turning: ["将满 {n} 岁", "Turning {n}"],
+  color: ["颜色", "Color"],
+  colorBlue: ["蓝色", "Blue"],
+  colorTeal: ["青色", "Teal"],
+  colorGreen: ["绿色", "Green"],
+  colorOrange: ["橙色", "Orange"],
+  colorRed: ["红色", "Red"],
+  colorPink: ["粉色", "Pink"],
+  colorPurple: ["紫色", "Purple"],
+  colorIndigo: ["靛蓝", "Indigo"],
+  shape: ["形状", "Shape"],
+  shapeCircle: ["圆形", "Circle"],
+  shapeRounded: ["圆角方形", "Rounded"],
+  actions: ["操作", "Actions"],
+  actionsFor: ["「{name}」的操作", "Actions for {name}"],
+  repeat: ["重复", "Repeat"],
+  repeatNone: ["不重复", "Never"],
+  repeatDaily: ["每天", "Daily"],
+  repeatWeekly: ["每周", "Weekly"],
+  repeatMonthly: ["每月", "Monthly"],
+  repeatYearly: ["每年", "Yearly"],
+  repeatYearlyAnniversary: ["每年（周年）", "Yearly (anniversary)"],
+  save: ["保存", "Save"],
+  cancel: ["取消", "Cancel"],
+  close: ["关闭", "Close"],
+  back: ["返回", "Back"],
+  delete: ["删除", "Delete"],
+  pin: ["置顶", "Pin"],
+  unpin: ["取消置顶", "Unpin"],
+  pinned: ["已置顶", "Pinned"],
+  pinLimit: ["最多置顶 3 个", "Up to 3 pinned"],
+  archive: ["归档", "Archive"],
+  unarchive: ["取消归档", "Restore"],
+  archived: ["已归档", "Archived"],
+  nextOn: ["下次 {date}", "{date}"],
+  repeatTodayNote: ["（{repeat}）", "({repeat})"],
+  deleted: ["已删除「{name}」", "Deleted “{name}”"],
+  archivedOne: ["已归档「{name}」", "Archived “{name}”"],
+  draftDiscarded: ["已放弃未保存的内容", "Unsaved changes discarded"],
+  restore: ["恢复", "Restore"],
+  undo: ["撤销", "Undo"],
+  nameRequired: ["请输入名称", "Please enter a name"],
+  dateRequired: ["请选择日期", "Please choose a date"],
+  saveFailed: ["保存失败，请重试", "Couldn't save. Please try again"],
+  longPressHint: ["长按卡片可编辑 · 置顶 · 归档 · 删除", "Long-press a card to edit, pin, archive or delete"],
+  emptyAll: ["还没有日子", "No dates yet"],
+  emptyAllSub: ["点右下角「新建」添加一个", "Tap New to add one"],
+  emptyAnniversary: ["这里还没有纪念日", "No anniversaries here"],
+  emptyCountdown: ["这里还没有倒数日", "No countdowns here"],
+  emptyBirthday: ["这里还没有生日", "No birthdays here"],
+  emptyArchived: ["还没有归档的日子", "Nothing archived yet"],
+  // 设置页：归档管理与批量删除
+  settingsTitle: ["设置", "Settings"],
+  archiveSectionSub: ["主页长按卡片选择「归档」后会收进这里", "Long-press a card on the main page and choose Archive to keep it here"],
+  batchTitle: ["批量删除", "Batch delete"],
+  batchSub: ["勾选多个日子后一起删除，删除后 6 秒内可在下方撤销", "Select several dates to delete together; undo below within 6 seconds"],
+  selectAll: ["全选", "Select all"],
+  clearAll: ["取消全选", "Clear"],
+  selectedCount: ["已选 {n} 项", "{n} selected"],
+  deleteSelected: ["删除所选（{n}）", "Delete {n}"],
+  deletedMany: ["已删除 {n} 个日子", "Deleted {n} dates"],
+  deletedManyOne: ["已删除 1 个日子", "Deleted 1 date"],
+  deleteFailed: ["部分日子删除失败，请重试", "Some dates couldn't be deleted. Please try again"],
+  unarchiveFailed: ["操作失败，请重试", "Couldn't update. Please try again"],
+  loadFailed: ["读取数据失败，请稍后重试", "Couldn't load your data. Please try again"],
+  // 新建/编辑页的实时摘要
+  previewUntil: ["还有 {n} 天", "{n} days left"],
+  previewSince: ["已经 {n} 天", "{n} days so far"],
+  previewPassed: ["已过 {n} 天", "{n} days ago"],
+  // 英文单数单独一份文案，避免出现 1 days
+  previewUntilOne: ["还有 1 天", "1 day left"],
+  previewSinceOne: ["已经 1 天", "1 day so far"],
+  previewPassedOne: ["已过 1 天", "1 day ago"],
+  previewToday: ["就是今天", "Today"],
+};
+
+const MONTHS_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const WEEKDAYS_ZH = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+const WEEKDAYS_EN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+/** 表单里的完整日期（含年份与星期），避免只看到「12月16日」难以确认年份。 */
+export function formatFormDate(d: Date): string {
+  const y = d.getFullYear();
+  const m = d.getMonth();
+  const day = d.getDate();
+  const w = d.getDay();
+  if (lang() === "zh") return `${y}年${m + 1}月${day}日 ${WEEKDAYS_ZH[w]}`;
+  return `${WEEKDAYS_EN[w]}, ${MONTHS_EN[m]} ${day}, ${y}`;
+}
+
+/** 置顶卡片左下角的日期：只到年月日，英文用缩写月份，节省横向空间。 */
+export function formatShortDate(d: Date): string {
+  if (lang() === "zh") return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
+  return `${MONTHS_EN[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
+}
+
+/** 卡片上的短日期：同年只到月日，跨年补年份，用于重复日子的「下次」说明。 */
+export function formatCardDate(d: Date, today: Date): string {
+  const sameYear = d.getFullYear() === today.getFullYear();
+  if (lang() === "zh") {
+    return sameYear ? `${d.getMonth() + 1}月${d.getDate()}日` : `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
+  }
+  return sameYear
+    ? `${MONTHS_EN[d.getMonth()]} ${d.getDate()}`
+    : `${MONTHS_EN[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
+}
+
+/** 天数单位：英文按单复数取 day / days。 */
+export function dayUnit(n?: number | string): string {
+  if (lang() === "zh") return "天";
+  return Number(n) === 1 ? "day" : "days";
+}
+
+/** 表单摘要与详情信息行的天数短语，英文自动处理单复数。 */
+export function previewText(kind: "Until" | "Since" | "Passed", n: number): string {
+  const one = lang() === "en" && Number(n) === 1;
+  return t(`preview${kind}${one ? "One" : ""}`, { n });
+}
+
+export function t(key: string, args?: Record<string, string | number>): string {
+  const pair = DICT[key] ?? [key, key];
+  let text = lang() === "zh" ? pair[0] : pair[1];
+  if (args) {
+    for (const [k, v] of Object.entries(args)) text = text.replaceAll(`{${k}}`, String(v));
+  }
+  return text;
+}
+
+/** 分类标签：英文在窄屏（四列等宽放不下长词）用缩写，宽屏用完整单词。 */
+export function tabLabel(value: string, compact: boolean): string {
+  const suffix = compact && lang() === "en" ? "Short" : "";
+  return t(`tab${value.charAt(0).toUpperCase()}${value.slice(1)}${suffix}`);
+}
+
+export function iconLabel(name: string): string {
+  return t(`icon:${name}`);
+}
+
+export function repeatLabel(r: string, type?: string): string {
+  if (type === "anniversary" && r === "yearly") return t("repeatYearlyAnniversary");
+  return t(`repeat${r.charAt(0).toUpperCase()}${r.slice(1)}`);
+}

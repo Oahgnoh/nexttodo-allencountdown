@@ -1,36 +1,24 @@
-# NextTodo plugin template
+Countdown & Anniversary keeps the days that matter in one page — countdowns, anniversaries and birthdays, showing at a glance how many days are left or how many have passed.
 
-[简体中文](README.md)
+Main features:
 
-A start for writing [NextTodo](https://github.com/JunieXD/NextTodo) plugins with TypeScript and Vite. It is a plugin itself, "Due today": a page listing the tasks due today or overdue.
+- **Countdown**: days left until a date, with daily / weekly / monthly / yearly repeats.
+- **Anniversary**: days passed and which anniversary it is, optionally shown as a countdown.
+- **Birthday**: days until the next birthday and the age they will turn.
+- **Manage**: browse by All / Anniversary / Countdown / Birthday, pin up to 3, edit, archive and delete; undo within 6 seconds after deleting or archiving.
+- **Style**: pick from 60 line icons, 8 colours and circle / rounded-square shapes; follows the host's light / dark theme automatically.
+- **More**: tap a card for details, tap New to add; archived items live in the plugin's Settings page with batch delete.
+- **Data**: stored in the plugin's own space, no permissions required.
 
-`README.md` and `README.en.md` go into the plugin's package and show in NextTodo's install dialog and the plugin's details, in the interface's language. Once your plugin is written, put its introduction there: only the first 4 lines show at first, so start with what it does (the title it starts with and the links to other languages don't show), and leave notes for developers to the end. The full guide is [Write a plugin](https://juniexd.github.io/NextTodo/en/guide/plugins) on the website.
+## Install
 
-## Getting started
-
-You need Node.js 22.12 or later.
-
-1. On GitHub, click "Use this template" to make your own repository, and clone it.
-2. Edit `plugin.json`: the name, description, author, categories, permissions and pages. VS Code suggests and checks its fields.
-3. `npm install`, then `npm run build`, which makes `dist/plugin.zip`.
-4. In NextTodo, pick it in Settings → Plugins → Add plugin → Install from file to see it.
-5. To see your changes as you write: `npm run dev`, then turn on Developer mode in Settings → Plugins on the web or in the desktop app; it reloads a few seconds after you change the code. After changing `plugin.json`, build and install from the file again; on a phone, do that after every change.
-
-The page is `index.html` and `src/`. Build the interface with the components NextTodo puts in the page (`<nt-button>`, `<nt-row>`, `<nt-task>` and others) and the theme variables starting with `--nt-`: it then follows NextTodo's theme, light or dark and text size.
-
-## Releasing
-
-The repository needs to be public for others to install from GitHub.
-
-1. Change `version` in `plugin.json` and commit; keep `package-lock.json` and commit it too, as releasing installs from it.
-2. Tag and push; the tag's message is what's new: `git tag -a v1.0.1 -m "Fixed …"`, `git push origin v1.0.1`.
-3. GitHub Actions checks it and makes a Release with `plugin.zip`. Anyone can then install it by pasting the repository's address in Add plugin, and it updates itself daily.
-4. To be on the community list, check with `npm run check -- --strict`, then open a PR to [nexttodo-plugins](https://github.com/JunieXD/nexttodo-plugins).
+Run `npm run build` to get `dist/plugin.zip`, then pick it in NextTodo under Settings → Plugins → Add plugin → Install from file. On a phone, rebuild and install from file after every change.
 
 ## Commands
 
 | Command | What it does |
 |---|---|
-| `npm run dev` | Builds again whenever a file changes, for NextTodo's developer mode at `http://127.0.0.1:5174` |
-| `npm run build` | Checks the types and makes `dist/plugin.zip` |
-| `npm run check` | Checks the package; with `-- --strict` it also fails on what goes against the rules for plugins, as the community list checks |
+| `npm run dev` | Rebuilds on changes for NextTodo's developer mode |
+| `npm run build` | Type-checks and makes `dist/plugin.zip` |
+| `npm run check` | Checks the package; add `-- --strict` for the plugin rules |
+| `npm test` | Runs unit tests for dates, anniversaries, birthdays and data migration |

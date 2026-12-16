@@ -1,0 +1,213 @@
+/** 日期计算、周年推算、迁移与存储格式的单元测试（不依赖浏览器）。 */
+export default async function runModelTests(m) {
+  const { displayOf, parseDate, occurrenceOnOrAfter, ageOf, isValidDate, newEntry } = m;
+
+  let pass = 0;
+  let fail = 0;
+  const eq = (a, e, label) => {
+    if (JSON.stringify(a) === JSON.stringify(e)) pass++;
+    else {
+      fail++;
+      console.log(`FAIL ${label}: got ${JSON.stringify(a)} expect ${JSON.stringify(e)}`);
+    }
+  };
+  const mk = (type, date, repeat = "none", timing = "up", color) => ({
+    id: "x",
+    type,
+    icon: "",
+    color,
+    name: "x",
+    date,
+    repeat,
+    timing,
+    pinned: false,
+    order: 0,
+    createdAt: 0,
+  });
+  const T = (y, mo, d) => new Date(y, mo - 1, d);
+
+  // 1 纪念日累计 / 今天 / 周年
+  eq(displayOf(mk("anniversary", "2024-01-01"), T(2024, 1, 10)).number, "9", "纪念日累计9天");
+  const annToday = displayOf(mk("anniversary", "2024-01-01", "yearly"), T(2024, 1, 1));
+  eq([annToday.number, annToday.captionKey, annToday.sortValue], ["", "today", 0], "纪念日当天无数字/今天/排序最前");
+  eq(displayOf(mk("anniversary", "2024-01-01", "yearly"), T(2025, 1, 1)).captionKey, "years", "周年当天也显示周年");
+  eq(displayOf(mk("anniversary", "2024-01-01", "yearly"), T(2025, 1, 1)).captionArg, 1, "周年数=1");
+  eq(displayOf(mk("anniversary", "2024-01-01"), T(2024, 1, 10)).captionKey, "accumulated", "非周年=累计");
+
+  // 2 未来纪念日
+  const futureAnn = displayOf(mk("anniversary", "2030-01-01"), T(2024, 1, 1));
+  eq(futureAnn.number, String((T(2030, 1, 1) - T(2024, 1, 1)) / 86400000), "未来纪念日剩余天数");
+  eq(futureAnn.captionKey, "notYet", "未来纪念日=notYet");
+  eq(futureAnn.sortValue, Number(futureAnn.number), "未来纪念日 sortValue=剩余天数");
+
+  // 3 排序：今天 < 未来近 < 未来远 < 已过近 < 已过远
+  const today = T(2024, 6, 1);
+  const vals = [
+    mk("anniversary", "2024-06-01"), // today 0
+    mk("countdown", "2024-06-05"), // 4
+    mk("birthday", "2000-07-01"), // 30
+    mk("anniversary", "2024-05-30"), // 已过2
+    mk("countdown", "2024-01-01"), // 已过152
+  ].map((e) => displayOf(e, today).sortValue);
+  eq([...vals].sort((a, b) => a - b), vals, "排序值单调递增");
+
+  // 4 倒数日剩余/已过
+  eq(displayOf(mk("countdown", "2024-12-25"), T(2024, 12, 20)).number, "5", "倒数日剩余5");
+  eq(displayOf(mk("countdown", "2024-12-01"), T(2024, 12, 20)).captionKey, "elapsed", "倒数日已过");
+  eq(displayOf(mk("countdown", "2024-12-01"), T(2024, 12, 20)).number, "19", "倒数日已过19");
+
+  // 5 生日跨年
+  const bd = displayOf(mk("birthday", "1990-03-15"), T(2024, 3, 20));
+  eq(bd.number, "360", "生日跨年剩余360");
+  eq(displayOf(mk("birthday", "1990-03-15"), T(2024, 3, 15)).captionKey, "today", "生日当天");
+
+  // 6 闰年 2/29 生日：非闰年按 2/28
+  eq(occurrenceOnOrAfter(parseDate("2000-02-29"), "yearly", T(2023, 3, 1)).toDateString(), T(2024, 2, 29).toDateString(), "2/29 下一次到闰年2/29");
+  eq(occurrenceOnOrAfter(parseDate("2000-02-29"), "yearly", T(2023, 1, 1)).toDateString(), T(2023, 2, 28).toDateString(), "2/29 非闰年落到2/28");
+  eq(ageOf(mk("birthday", "2000-02-29"), T(2025, 2, 28)), 25, "2/29 生日在非闰年2/28计满25");
+  eq(ageOf(mk("birthday", "2000-02-29"), T(2025, 2, 27)), 24, "2/29 生日在2/27仍24");
+
+  // 7 重复规则
+  const weekly = occurrenceOnOrAfter(parseDate("2024-01-01"), "weekly", T(2024, 1, 10));
+  eq([weekly.getMonth() + 1, weekly.getDate()], [1, 15], "每周重复");
+  const monthly = occurrenceOnOrAfter(parseDate("2024-01-31"), "monthly", T(2024, 2, 1));
+  eq([monthly.getMonth() + 1, monthly.getDate()], [2, 29], "每月31号→2/29");
+  const monthly2 = occurrenceOnOrAfter(parseDate("2023-01-31"), "monthly", T(2023, 3, 1));
+  eq([monthly2.getMonth() + 1, monthly2.getDate()], [3, 31], "每月31号→3/31");
+
+  // 8 日期校验
+  eq(isValidDate("2024-02-29"), true, "有效闰日");
+  eq(isValidDate("2023-02-29"), false, "无效闰日");
+  eq(isValidDate("2024-02-31"), false, "自动进位日期拒绝");
+  eq(isValidDate(""), false, "空字符串拒绝");
+  eq(isValidDate("2024-1-1"), false, "非补零拒绝");
+
+  // 9 新建用 nt.id()
+  const ne = newEntry("birthday", 1);
+  eq(ne.id.startsWith("id-"), true, "新条目 id 来自 nt.id()");
+  eq(ne.date, m.dateStr(new Date()), "新条目默认今天");
+
+  // 10 下次周年推算
+  const ann = (date, timing = "up") => ({ id: "x", type: "anniversary", icon: "heart", color: "orange", name: "x", date, repeat: "yearly", timing, pinned: false, order: 0, createdAt: 0 });
+  const D = (s) => {
+    const [y, mo, d] = s.split("-").map(Number);
+    return new Date(y, mo - 1, d);
+  };
+  const fmt = (r) =>
+    r && `${r.years}|${r.date.getFullYear()}-${String(r.date.getMonth() + 1).padStart(2, "0")}-${String(r.date.getDate()).padStart(2, "0")}|${r.days}`;
+  const annCases = [
+    ["2024-01-01", "2026-12-16", "3|2027-01-01|16"],
+    ["2024-01-01", "2027-01-01", "3|2027-01-01|0"],
+    ["2024-01-01", "2027-01-02", "4|2028-01-01|364"],
+    ["2024-12-20", "2026-12-16", "2|2026-12-20|4"],
+    ["2026-12-16", "2026-12-16", "1|2027-12-16|365"],
+    ["2027-06-01", "2026-12-16", "0|2027-06-01|167"],
+    ["2024-02-29", "2025-02-27", "1|2025-02-28|1"],
+    ["2024-02-29", "2025-02-28", "1|2025-02-28|0"],
+    ["2024-02-29", "2026-02-28", "2|2026-02-28|0"],
+    ["2024-02-29", "2026-03-01", "3|2027-02-28|364"],
+  ];
+  for (const [base, day, exp] of annCases) {
+    eq(fmt(m.nextAnniversaryOf(ann(base), D(day))), exp, `下次周年 ${base} @ ${day}`);
+  }
+
+  // 10b 纪念日倒计时模式的卡片展示（详情与排序仍用正计时 displayOf）
+  const cd = (date, today, timing = "down") => {
+    const { cardDisplayOf } = m;
+    const r = cardDisplayOf(ann(date, timing), D(today));
+    return `${r.number}|${r.captionKey}|${r.captionArg ?? ""}|${r.sortValue}`;
+  };
+  const baseAnn = m.displayOf(ann("2024-01-01"), D("2026-12-16"));
+  eq(cd("2024-01-01", "2026-12-16"), "16|toYears|3|" + baseAnn.sortValue, "倒计时显示距3周年16天且排序不变");
+  eq(
+    cd("2024-01-01", "2026-12-16", "up"),
+    `${baseAnn.number}|${baseAnn.captionKey}|${baseAnn.captionArg ?? ""}|${baseAnn.sortValue}`,
+    "正计时与 displayOf 完全一致",
+  );
+  const baseAnnDay = m.displayOf(ann("2024-01-01"), D("2027-01-01"));
+  eq(cd("2024-01-01", "2027-01-01"), `|years|3|${baseAnnDay.sortValue}`, "倒计时周年当天=第3周年且无数字");
+  eq(cd("2027-06-01", "2026-12-16"), "167|notYet||167", "倒计时起始日未到沿用未到剩余天数");
+  eq(cd("2024-02-29", "2025-02-27"), "1|toYears|1|" + m.displayOf(ann("2024-02-29"), D("2025-02-27")).sortValue, "倒计时闰日起始2/29在非闰年按2/28");
+  eq(m.cardDisplayOf(mk("birthday", "1990-03-15", "yearly", "down"), T(2024, 3, 20)).captionKey, "remaining", "非纪念日忽略倒计时标记");
+  eq(m.displayOf(ann("2024-01-01", "down"), D("2026-12-16")).captionKey, "years", "倒计时不影响详情使用的正计时数据");
+  eq(m.cardDisplayOf(mk("anniversary", "2024-01-01", "none", "down"), T(2026, 12, 16)).captionKey, "accumulated", "不重复纪念日忽略倒计时标记");
+  eq(m.cardDisplayOf(mk("anniversary", "2024-01-01", "none", "down"), T(2026, 12, 16)).number, m.displayOf(mk("anniversary", "2024-01-01", "none", "up"), T(2026, 12, 16)).number, "不重复纪念日倒计时与正计时展示一致");
+
+  // 11 下次生日将满周岁
+  eq(m.nextAgeOf(mk("birthday", "1990-03-15"), T(2024, 3, 20)), 35, "下次生日将满35");
+  eq(m.nextAgeOf(mk("birthday", "1990-03-15"), T(2024, 3, 15)), 34, "生日当天等于当前周岁");
+  eq(m.nextAgeOf(mk("birthday", "2000-02-29"), T(2025, 2, 27)), 25, "2/29 将满25");
+  eq(m.nextAgeOf(mk("anniversary", "1990-03-15"), T(2024, 3, 20)), null, "非生日无将满周岁");
+
+  // 12 存储格式带版本号，旧数据加载时自动迁移
+  const storage = new Map();
+  const original = globalThis.nt.storage;
+  globalThis.nt.storage = {
+    keys: async () => [...storage.keys()],
+    get: async (k) => storage.get(k),
+    set: async (k, v) => void storage.set(k, v),
+    remove: async (k) => void storage.delete(k),
+  };
+  await m.saveEntry({
+    id: "a",
+    type: "anniversary",
+    icon: "heart",
+    name: "在一起",
+    date: "2024-01-01",
+    repeat: "yearly",
+    timing: "down",
+    color: "pink",
+    shape: "rounded",
+    note: "一起看海",
+    pinned: true,
+    archived: false,
+    order: 3,
+    createdAt: 123,
+  });
+  const saved = storage.get("entry/a");
+  eq(
+    [saved.v, saved.id, saved.name, saved.note, saved.pinned, saved.archived, saved.order, saved.timing, saved.color, saved.shape],
+    [m.ENTRY_SCHEMA, "a", "在一起", "一起看海", true, false, 3, "down", "pink", "rounded"],
+    "保存带 schema 版本与全部字段（含备注、归档、配色与形状）",
+  );
+
+  storage.clear();
+  storage.set("entry/old", { id: "old", type: "birthday", icon: "🎂", name: "旧生日", date: "2000-02-29", repeat: "none", remind: 5 });
+  const loaded = await m.loadEntries();
+  eq(loaded.length, 1, "旧数据可加载");
+  eq([loaded[0].icon, loaded[0].repeat, loaded[0].pinned, loaded[0].date, loaded[0].timing, loaded[0].color, loaded[0].shape, loaded[0].note, loaded[0].archived], ["cake", "yearly", false, "2000-02-29", "up", "purple", "circle", "", false], "旧表情映射、生日强制每年、缺失字段补默认（配色按类型、形状为圆形、备注为空、未归档）");
+  storage.set("entry/oldann", { id: "oldann", type: "anniversary", icon: "heart", name: "旧纪念日", date: "2020-01-01", repeat: "yearly", timing: "down", color: "blue" });
+  const withDown = (await m.loadEntries()).find((x) => x.id === "oldann");
+  eq([withDown.timing, withDown.color], ["down", "blue"], "旧数据已有 timing=down、color=blue 时保留");
+  storage.set("entry/badcolor", { id: "badcolor", type: "countdown", icon: "clock", name: "坏配色", date: "2020-01-01", repeat: "none", color: "neon" });
+  eq((await m.loadEntries()).find((x) => x.id === "badcolor").color, "green", "未知配色回退按类型默认色");
+  eq([m.defaultColor("anniversary"), m.defaultColor("countdown"), m.defaultColor("birthday")], ["orange", "green", "purple"], "三种类型的默认配色保持不变");
+  eq(m.newEntry("anniversary", 1).color, "orange", "新建纪念日默认橙色");
+  eq(m.ENTRY_COLORS.length, 8, "提供 8 种可选配色");
+  eq(m.ENTRY_COLORS.join(","), "blue,indigo,purple,pink,red,orange,green,teal", "可选配色按相邻色相排序");
+  storage.set("entry/teal", { id: "teal", type: "countdown", icon: "clock", name: "青色", date: "2020-01-01", repeat: "none", color: "teal" });
+  eq((await m.loadEntries()).find((x) => x.id === "teal").color, "teal", "新配色 teal 保存后保留");
+  eq([m.normalizeColor("red", "countdown"), m.normalizeColor("indigo", "birthday")], ["red", "indigo"], "新配色 red / indigo 被识别");
+  storage.set("entry/badann", { id: "badann", type: "anniversary", icon: "heart", name: "坏数据", date: "2020-01-01", repeat: "yearly", timing: "sideways" });
+  eq((await m.loadEntries()).find((x) => x.id === "badann").timing, "up", "未知 timing 回退正计时");
+  storage.set("entry/nonrepeat", { id: "nonrepeat", type: "anniversary", icon: "heart", name: "不重复", date: "2020-01-01", repeat: "none", timing: "down" });
+  eq((await m.loadEntries()).find((x) => x.id === "nonrepeat").timing, "up", "不重复纪念日的历史倒计时标记迁移为正计时");
+  storage.set("entry/round", { id: "round", type: "countdown", icon: "clock", name: "方形", date: "2020-01-01", repeat: "none", shape: "rounded" });
+  eq((await m.loadEntries()).find((x) => x.id === "round").shape, "rounded", "已有 shape=rounded 时保留");
+  storage.set("entry/badshape", { id: "badshape", type: "birthday", icon: "gift", name: "坏形状", date: "2000-01-01", shape: "triangle" });
+  eq((await m.loadEntries()).find((x) => x.id === "badshape").shape, "circle", "未知形状回退圆形");
+  eq([m.normalizeShape(undefined), m.normalizeShape("rounded"), m.normalizeShape("circle"), m.normalizeShape("x")], ["circle", "rounded", "circle", "circle"], "normalizeShape 兜底规则");
+  eq(m.newEntry("countdown", 1).shape, "circle", "新建默认圆形");
+  eq([m.newEntry("countdown", 1).note, m.newEntry("countdown", 1).archived], ["", false], "新建默认无备注、未归档");
+  storage.set("entry/arch", { id: "arch", type: "countdown", icon: "clock", name: "归档项", date: "2024-01-01", repeat: "none", archived: true, note: "旧备注" });
+  const arch = (await m.loadEntries()).find((x) => x.id === "arch");
+  eq([arch.archived, arch.note], [true, "旧备注"], "归档与备注保存后保留");
+  storage.set("entry/badnote", { id: "badnote", type: "birthday", icon: "gift", name: "坏备注", date: "2000-01-01", note: 123, archived: "yes" });
+  const badnote = (await m.loadEntries()).find((x) => x.id === "badnote");
+  eq([badnote.note, badnote.archived], ["", false], "非法备注与归档值回退为空与未归档");
+  globalThis.nt.storage = original;
+
+  const total = pass + fail;
+  console.log(`\n结果: ${total} 项, ${pass} 通过, ${fail} 失败`);
+  return fail === 0;
+}

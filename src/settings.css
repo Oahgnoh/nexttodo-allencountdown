@@ -1,0 +1,382 @@
+/* ============================================================
+   设置页：归档管理 + 批量删除
+   延续主页的视觉语言：仅使用 --nt-* 主题变量与 color-mix()，
+   卡片、行、按钮跟随深浅色与玻璃主题。
+   ============================================================ */
+
+.settings-page {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 12px var(--nt-card-margin, var(--nt-space)) calc(100px + env(safe-area-inset-bottom, 0px));
+}
+
+.settings-title {
+  margin: 2px 4px 0;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  color: var(--nt-text);
+}
+
+.settings-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.settings-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 4px;
+}
+
+.settings-head h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--nt-text);
+}
+
+.settings-count {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 100px;
+  background: var(--nt-surface-container);
+  color: var(--nt-text-variant);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 20px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.settings-sub {
+  margin: 0 4px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--nt-text-variant);
+  overflow-wrap: break-word;
+}
+
+.settings-card {
+  border-radius: var(--nt-radius);
+  background: var(--nt-group);
+  box-shadow: var(--nt-card-edge);
+  -webkit-backdrop-filter: var(--nt-card-backdrop, none);
+  backdrop-filter: var(--nt-card-backdrop, none);
+  overflow: hidden;
+}
+
+.settings-empty {
+  display: flex;
+  justify-content: center;
+  padding: 10px 16px 22px;
+}
+
+.settings-empty nt-empty {
+  margin: 0;
+}
+
+/* 归档行：图标 + 名称/类型日期 + 取消归档 */
+.settings-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 10px var(--nt-space);
+}
+
+.settings-row + .settings-row,
+.pick-row + .pick-row {
+  border-top: 0.5px solid var(--nt-outline-variant);
+}
+
+.settings-row-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.settings-row-name {
+  display: block;
+  min-width: 0;
+  font-size: 15.5px;
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--nt-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-row-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--nt-text-variant);
+}
+
+.settings-row-meta-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-tag {
+  flex: none;
+  padding: 2px 6px;
+  border-radius: 100px;
+  background: var(--nt-surface-container);
+  color: var(--nt-text-variant);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.restore-btn {
+  flex: none;
+  min-height: 44px;
+}
+
+/* 批量删除：选择工具栏 + 可选列表 + 底部删除按钮 */
+.settings-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 4px;
+}
+
+.settings-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 10px;
+  margin-left: -10px;
+  border: 0;
+  border-radius: var(--nt-radius-small);
+  background: none;
+  color: var(--nt-primary);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+  transition: background 0.15s;
+}
+
+.settings-link:active {
+  background: var(--nt-press);
+}
+
+@media (hover: hover) {
+  .settings-link:hover {
+    background: var(--nt-press);
+  }
+}
+
+.settings-selected {
+  font-size: 13px;
+  color: var(--nt-text-variant);
+  font-variant-numeric: tabular-nums;
+}
+
+.pick-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 10px var(--nt-space);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.pick-row:active {
+  background: var(--nt-press);
+}
+
+@media (hover: hover) {
+  .pick-row:hover {
+    background: var(--nt-press);
+  }
+}
+
+.pick-row .icon-badge {
+  flex-basis: 40px;
+  width: 40px;
+  height: 40px;
+}
+
+/* 自绘复选框：重置宿主对 input 的全局样式，勾选态跟随主题主色 */
+.pick-box {
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  place-content: center;
+  border: 1.5px solid var(--nt-outline);
+  border-radius: 7px;
+  background: var(--nt-surface-low, var(--nt-surface));
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+  transition: background 0.12s, border-color 0.12s;
+}
+
+.pick-box::after {
+  content: "";
+  width: 6px;
+  height: 11px;
+  border: solid var(--nt-on-primary);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg) translate(-1px, -1px) scale(0);
+  transition: transform 0.12s cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+
+.pick-box:checked {
+  border-color: var(--nt-primary);
+  background: var(--nt-primary);
+}
+
+.pick-box:checked::after {
+  transform: rotate(45deg) translate(-1px, -1px) scale(1);
+}
+
+.pick-box:focus-visible {
+  outline: 2px solid var(--nt-primary);
+  outline-offset: 2px;
+}
+
+/* 选中后的吸底操作条：与底部撤销条同一套视觉与定位 */
+.batch-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--nt-space) + env(safe-area-inset-bottom, 0px));
+  z-index: 20;
+  display: flex;
+  justify-content: center;
+  padding: 0 calc(var(--nt-space) + 5px);
+  pointer-events: none;
+}
+
+.batch-bar[hidden] {
+  display: none;
+}
+
+.batch-bar-inner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 480px;
+  min-width: 0;
+  padding: 8px 8px 8px 16px;
+  border-radius: var(--nt-radius);
+  background: var(--nt-surface-high, var(--nt-surface-container));
+  box-shadow: var(--nt-card-edge), 0 10px 28px color-mix(in srgb, var(--nt-outline) 24%, transparent);
+  -webkit-backdrop-filter: var(--nt-card-backdrop, none);
+  backdrop-filter: var(--nt-card-backdrop, none);
+  pointer-events: auto;
+  animation: undo-in 0.2s cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+
+.batch-bar-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--nt-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.batch-delete-btn {
+  flex: none;
+  height: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--nt-radius-small);
+  background: var(--nt-error-container);
+  color: var(--nt-error);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+  transition: opacity 0.15s;
+}
+
+.batch-delete-btn:active {
+  opacity: 0.85;
+}
+
+.batch-delete-btn:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .batch-delete-btn:not(:disabled):hover {
+    box-shadow: inset 0 0 0 100vmax color-mix(in srgb, currentColor 8%, transparent);
+  }
+}
+
+.settings-error {
+  margin: -8px 4px 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--nt-error);
+}
+
+@media (max-width: 360px) {
+  .settings-page {
+    padding-inline: var(--nt-card-margin, 12px);
+  }
+  .settings-row,
+  .pick-row {
+    gap: 10px;
+    padding: 10px 12px;
+  }
+  /* 窄屏英文归档行：取消归档按钮换到下一行并右对齐，名称不再被挤压 */
+  .settings-row {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+  .settings-row .settings-row-main {
+    flex: 1 1 calc(100% - 54px);
+  }
+  .settings-row .restore-btn {
+    margin-left: auto;
+  }
+}

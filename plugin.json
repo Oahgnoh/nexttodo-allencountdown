@@ -1,12 +1,37 @@
 {
-  "name": { "zh": "今天截止", "en": "Due today" },
-  "description": { "zh": "列出今天截止和已经过期的事项", "en": "Lists the tasks due today or overdue" },
-  "author": { "name": "NextTodo" },
-  "version": "1.0.0",
+  "name": {
+    "zh": "倒数纪念日",
+    "en": "Countdown & Anniversary"
+  },
+  "description": {
+    "zh": "记录重要的日子",
+    "en": "Track important dates"
+  },
+  "author": {
+    "name": "Oahgnoh"
+  },
+  "version": "1.34.3",
   "api": "1.0",
-  "categories": ["view"],
+  "categories": [
+    "view",
+    "tool"
+  ],
   "icon": "icon.svg",
-  "screens": ["phone", "computer"],
-  "permissions": ["read"],
-  "pages": [{ "id": "today", "title": { "zh": "今天截止", "en": "Due today" }, "icon": "icon.svg", "file": "index.html" }]
+  "screens": [
+    "phone",
+    "computer"
+  ],
+  "permissions": [],
+  "pages": [
+    {
+      "id": "countdown",
+      "title": {
+        "zh": "倒数纪念日",
+        "en": "Countdown & Anniversary"
+      },
+      "icon": "icon.svg",
+      "file": "index.html"
+    }
+  ],
+  "settings": "settings.html"
 }

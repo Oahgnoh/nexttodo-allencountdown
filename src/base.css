@@ -1,0 +1,212 @@
+/* ============================================================
+   倒数纪念日 · 公共基础样式（主页与设置页共用）
+   页面不涂底色，透出宿主当前主题的背景；卡片、分段、行、按钮、
+   图标与弹层优先使用 NextTodo 原生组件和 --nt-* 主题变量。
+   只用主题变量与 color-mix()，无硬编码颜色或字体。
+   ============================================================ */
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 桌面端显示细滚动条（跟随主题描边色）；触屏端仍隐藏，避免占用窄屏宽度 */
+html {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--nt-outline) 40%, transparent) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-thumb {
+  border-radius: 100px;
+  background: color-mix(in srgb, var(--nt-outline) 40%, transparent);
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  html,
+  * {
+    scrollbar-width: none;
+  }
+  *::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  font-family: var(--nt-font);
+  font-size: var(--nt-font-size);
+  line-height: var(--nt-line-height);
+  color: var(--nt-text);
+  /* 不设置背景：iframe 透明，宿主主题的背景（壁纸、渐变、纸张纹理、玻璃）自然透进来 */
+}
+
+body {
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: default;
+}
+
+input {
+  -webkit-user-select: text;
+  user-select: text;
+  cursor: text;
+}
+
+body.modal-open {
+  overflow: hidden;
+}
+
+button,
+input,
+textarea {
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
+}
+
+.ico {
+  display: block;
+  flex: none;
+  stroke-width: var(--nt-icon-stroke, 1.8);
+}
+
+/* 条目配色：统一映射到主题图表色板（chart-1..5），徽章、头像、预览与表单色点共用 */
+[data-color="blue"] {
+  --entry-color: var(--nt-chart-1, var(--nt-primary));
+}
+[data-color="orange"] {
+  --entry-color: var(--nt-chart-2, var(--nt-primary));
+}
+[data-color="green"] {
+  --entry-color: var(--nt-chart-3, var(--nt-primary));
+}
+[data-color="purple"] {
+  --entry-color: var(--nt-chart-4, var(--nt-primary));
+}
+[data-color="pink"] {
+  --entry-color: var(--nt-chart-5, var(--nt-chart-4));
+}
+[data-color="teal"] {
+  --entry-color: color-mix(in srgb, var(--nt-chart-1, var(--nt-primary)) 55%, var(--nt-chart-3, var(--nt-primary)));
+}
+[data-color="red"] {
+  --entry-color: var(--nt-error, var(--nt-chart-2));
+}
+[data-color="indigo"] {
+  --entry-color: color-mix(in srgb, var(--nt-chart-1, var(--nt-primary)) 52%, var(--nt-chart-4, var(--nt-primary)));
+}
+
+button:focus-visible,
+input:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--nt-primary);
+  outline-offset: 2px;
+}
+
+/* 图标徽章：固定尺寸 + aspect-ratio，默认正圆，可选大圆角方形；线性图标随条目配色着色 */
+.icon-badge {
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--entry-color, var(--nt-chart-2)) 16%, var(--nt-group));
+  color: color-mix(in srgb, var(--entry-color, var(--nt-chart-2)) 68%, var(--nt-text));
+}
+
+/* ---------- 删除后的内联撤销条 ---------- */
+.undo-host {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--nt-space) + env(safe-area-inset-bottom, 0px));
+  z-index: 25;
+  display: flex;
+  justify-content: center;
+  padding: 0 calc(var(--nt-space) + 5px);
+  pointer-events: none;
+}
+
+.undo-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 480px;
+  min-width: 0;
+  padding: 8px 8px 8px 16px;
+  border-radius: var(--nt-radius);
+  background: var(--nt-surface-high, var(--nt-surface-container));
+  box-shadow: var(--nt-card-edge), 0 10px 28px color-mix(in srgb, var(--nt-outline) 24%, transparent);
+  -webkit-backdrop-filter: var(--nt-card-backdrop, none);
+  backdrop-filter: var(--nt-card-backdrop, none);
+  pointer-events: auto;
+  animation: undo-in 0.2s cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+
+@keyframes undo-in {
+  from {
+    transform: translateY(12px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+.undo-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--nt-text);
+}
+
+.undo-btn {
+  flex: none;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--nt-radius-small);
+  background: none;
+  color: var(--nt-primary);
+  font-size: 14px;
+  font-weight: 600;
+  transition: background 0.15s;
+}
+
+.undo-btn:active {
+  background: var(--nt-press);
+}
+
+@media (hover: hover) {
+  .undo-btn:hover {
+    background: var(--nt-press);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

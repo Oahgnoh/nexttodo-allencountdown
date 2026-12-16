@@ -5,10 +5,11 @@
   "scripts": {
     "dev": "nexttodo-plugin dev",
     "build": "tsc && nexttodo-plugin build",
-    "check": "nexttodo-plugin check"
+    "check": "nexttodo-plugin check",
+    "test": "node tests/run.mjs"
   },
   "devDependencies": {
-    "@nexttodo/plugin": "^1.1.0",
+    "@nexttodo/plugin": "^1.2.0",
     "typescript": "^6.0.3",
     "vite": "^8.3.5"
   }
