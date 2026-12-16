@@ -127,8 +127,42 @@ function toStored(e: Entry) {
   };
 }
 
+/**
+ * 宿主 storage 是「最后写入的设备胜出」，官方文档的错误码里有 conflict / too_fast，
+ * 瞬时的写入冲突或过快是真实可能的（启动逻辑 start() 也为此做了重试）。保存是幂等的
+ * ——同一个 id 覆盖写，重试不会重复建条目——所以对这类瞬时故障做短延迟重试，
+ * 避免一次偶发抖动就直接把「添加失败」暴露给用户。非瞬时错误（forbidden / invalid 等）立即抛出。
+ */
+const WRITE_RETRIES = 3;
+const WRITE_BACKOFF_MS = 120;
+/** 测试可替换的等待函数，避免单测真的慢等。 */
+let writeSleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+/** 仅供测试注入等待实现；返回恢复原值的函数。 */
+export function __setWriteSleep(fn: (ms: number) => Promise<void>): () => void {
+  const prev = writeSleep;
+  writeSleep = fn;
+  return () => { writeSleep = prev; };
+}
+
+function isTransientWriteError(err: unknown): boolean {
+  // 无 code（宿主偶发抛错）或有明确瞬时 code 的都值得重试；其余（权限/参数错误）不重试。
+  const code = err && typeof err === "object" ? (err as { code?: unknown }).code : undefined;
+  if (code === undefined || code === null) return true;
+  return code === "conflict" || code === "too_fast" || code === "failed";
+}
+
 export async function saveEntry(e: Entry): Promise<void> {
-  await nt.storage.set(PREFIX + e.id, toStored(e));
+  const key = PREFIX + e.id;
+  const value = toStored(e);
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await nt.storage.set(key, value);
+      return;
+    } catch (err) {
+      if (attempt >= WRITE_RETRIES - 1 || !isTransientWriteError(err)) throw err;
+      await writeSleep(WRITE_BACKOFF_MS * (attempt + 1));
+    }
+  }
 }
 
 export async function removeEntry(id: string): Promise<void> {

@@ -231,6 +231,56 @@ export default async function runModelTests(m) {
   storage.set("entry/badnote", { id: "badnote", type: "birthday", icon: "gift", name: "坏备注", date: "2000-01-01", note: 123, archived: "yes" });
   const badnote = (await m.loadEntries()).find((x) => x.id === "badnote");
   eq([badnote.note, badnote.archived], ["", false], "非法备注与归档值回退为空与未归档");
+
+  // saveEntry 对宿主瞬时写入失败的幂等重试
+  const restoreSleep = m.__setWriteSleep(async () => {});
+  const sample = { id: "r", type: "countdown", icon: "clock", name: "重试", date: "2030-01-01", repeat: "none", remind: "day", color: "green", shape: "circle", note: "", pinned: false, archived: false, order: 1, createdAt: 1 };
+  // 瞬时失败一次后成功：应写入且只调用 2 次
+  {
+    let calls = 0;
+    const box = new Map();
+    globalThis.nt.storage = {
+      keys: async () => [...box.keys()],
+      get: async (k) => box.get(k),
+      set: async (k, v) => { calls++; if (calls === 1) { const e = new Error("conflict"); e.code = "conflict"; throw e; } box.set(k, v); },
+      remove: async (k) => void box.delete(k),
+    };
+    await m.saveEntry(sample);
+    eq([box.has("entry/r"), calls], [true, 2], "瞬时 conflict 失败后重试成功并写入，只多写一次");
+  }
+  // 无 code 的偶发抛错也应重试
+  {
+    let calls = 0;
+    globalThis.nt.storage = {
+      keys: async () => [], get: async () => undefined, remove: async () => {},
+      set: async () => { calls++; if (calls <= 2) throw new Error("temporarily unavailable"); },
+    };
+    await m.saveEntry(sample);
+    eq(calls, 3, "无 code 的偶发失败重试到第三次成功");
+  }
+  // 持续失败：重试耗尽后抛出，不吞错
+  {
+    let calls = 0;
+    globalThis.nt.storage = {
+      keys: async () => [], get: async () => undefined, remove: async () => {},
+      set: async () => { calls++; const e = new Error("too_fast"); e.code = "too_fast"; throw e; },
+    };
+    let threw = false;
+    try { await m.saveEntry(sample); } catch { threw = true; }
+    eq([threw, calls], [true, 3], "持续 too_fast 失败在 3 次后抛出，不无限重试");
+  }
+  // 非瞬时错误：立即抛出，不重试
+  {
+    let calls = 0;
+    globalThis.nt.storage = {
+      keys: async () => [], get: async () => undefined, remove: async () => {},
+      set: async () => { calls++; const e = new Error("forbidden"); e.code = "forbidden"; throw e; },
+    };
+    let threw = false;
+    try { await m.saveEntry(sample); } catch { threw = true; }
+    eq([threw, calls], [true, 1], "forbidden 等非瞬时错误立即抛出，不重试");
+  }
+  restoreSleep();
   globalThis.nt.storage = original;
 
   const total = pass + fail;
