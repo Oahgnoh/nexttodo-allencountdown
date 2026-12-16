@@ -1,6 +1,6 @@
-/** 时刻纯逻辑的单元测试：解析、规范化、列选项与滚轮索引换算（不依赖浏览器）。 */
+/** 时刻纯逻辑的单元测试：解析、规范化、选项数据与常用时间（不依赖浏览器）。 */
 export default async function runTimeTests(tm) {
-  const { DEFAULT_TIME, HOURS, MINUTES, pad2, parseTime, normalizeTime, formatTime, indexFromScroll, scrollFromIndex, clampIndex } = tm;
+  const { DEFAULT_TIME, HOURS, MINUTES, QUICK_TIMES, pad2, parseTime, normalizeTime, formatTime } = tm;
   let pass = 0;
   let fail = 0;
   const eq = (a, e, label) => {
@@ -55,34 +55,22 @@ export default async function runTimeTests(tm) {
   eq(formatTime(0, 5), "00:05", "formatTime 00:05");
   eq(formatTime(23, 59), "23:59", "formatTime 23:59");
 
-  // indexFromScroll：四舍五入且夹在边界
-  eq(indexFromScroll(0, 44, 24), 0, "滚动 0 → 索引 0");
-  eq(indexFromScroll(44, 44, 24), 1, "滚动 44 → 索引 1");
-  eq(indexFromScroll(20, 44, 24), 0, "滚动 20 → 索引 0（向下取整侧）");
-  eq(indexFromScroll(24, 44, 24), 1, "滚动 24 → 索引 1（向上取整侧）");
-  eq(indexFromScroll(99999, 44, 24), 23, "超大滚动夹到末项");
-  eq(indexFromScroll(-100, 44, 24), 0, "负滚动夹到首项");
-  eq(indexFromScroll(200, 0, 24), 0, "itemHeight 0 防除零");
-  eq(indexFromScroll(200, 44, 0), 0, "length 0 防越界");
+  // 常用时间：全部合法、无重复、含默认值，且都能被 parseTime 还原
+  eq(QUICK_TIMES.length, 6, "常用时间 6 个");
+  eq(new Set(QUICK_TIMES).size, QUICK_TIMES.length, "常用时间无重复");
+  eq(QUICK_TIMES.every((v) => normalizeTime(v) === v), true, "常用时间均为规范 HH:MM");
+  eq(QUICK_TIMES.includes(DEFAULT_TIME), true, "常用时间包含默认 09:00");
+  eq(QUICK_TIMES.every((v) => { const [h, m] = parseTime(v); return formatTime(h, m) === v; }), true, "常用时间解析往返一致");
 
-  // scrollFromIndex
-  eq(scrollFromIndex(0, 44), 0, "索引 0 → 滚动 0");
-  eq(scrollFromIndex(9, 44), 396, "索引 9 → 滚动 396");
-  eq(scrollFromIndex(23, 44), 1012, "索引 23 → 滚动 1012");
-
-  // clampIndex
-  eq(clampIndex(5, 24), 5, "clamp 中间值不变");
-  eq(clampIndex(-3, 24), 0, "clamp 负数到 0");
-  eq(clampIndex(99, 24), 23, "clamp 超界到末项");
-
-  // 往返一致性：任意索引 scroll→index 应还原
-  let roundTrip = true;
-  for (const len of [24, 60]) {
-    for (let i = 0; i < len; i++) {
-      if (indexFromScroll(scrollFromIndex(i, 44), 44, len) !== i) roundTrip = false;
+  // 选项数据与菜单值的一一对应：choose 用 String(v) 作值、pad2(v) 作标签
+  let menuRoundTrip = true;
+  for (const list of [HOURS, MINUTES]) {
+    for (const v of list) {
+      const label = pad2(v);
+      if (Number(String(v)) !== v || label.length !== 2 || Number(label) !== v) menuRoundTrip = false;
     }
   }
-  eq(roundTrip, true, "所有索引 scroll↔index 往返一致");
+  eq(menuRoundTrip, true, "选项值/标签与数值往返一致");
 
   console.log(`时刻逻辑: ${pass} 通过, ${fail} 失败`);
   return fail === 0;

@@ -156,6 +156,7 @@ const DICT: Record<string, Pair> = {
   timeHour: ["时", "Hour"],
   timeMinute: ["分", "Minute"],
   pickNotifyTime: ["选择提醒时间", "Choose reminder time"],
+  timePickerHint: ["点数字精确选择，或点常用时间直接完成", "Tap digits to fine-tune, or pick a common time"],
   back: ["返回", "Back"],
   delete: ["删除", "Delete"],
   pin: ["置顶", "Pin"],

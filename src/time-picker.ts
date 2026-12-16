@@ -1,91 +1,14 @@
 /**
- * 提醒时间选择器：贴合插件现有 sheet 弹层与 nt-row 设计语言的双列滚轮。
- * 只用 --nt-* 主题变量与 NextTodo 文案；点击遮罩 / Esc / 取消关闭，确定回传 "HH:MM"。
- * 与宿主无关，便于在浏览器里做交互与视觉回归。
+ * 提醒时间选择器：简洁的居中浮窗，贴合 NextTodo 的卡片与选项菜单语言。
+ * - 大号读数的时、分可点，调宿主 nt.ui.choose 原生菜单精确选择，与 APP 其它选择一致；
+ * - 常用时间一键选定（无需再点确定）；
+ * - 只用 --nt-* 主题变量，Esc / 遮罩 / 取消返回 null，确定或快捷时间回传 "HH:MM"。
  */
 
 import { el } from "./dom";
 import { t } from "./i18n";
-import { HOURS, MINUTES, pad2, clampIndex, formatTime, indexFromScroll, normalizeTime, parseTime, scrollFromIndex } from "./time";
+import { HOURS, MINUTES, QUICK_TIMES, formatTime, normalizeTime, pad2, parseTime } from "./time";
 import { iconEl } from "./icons";
-
-const ITEM_H = 44;
-/** 上下各留 2 项空白，让首尾项也能滚到中央高亮位。 */
-const PAD_ITEMS = 2;
-
-interface Wheel {
-  host: HTMLElement;
-  values: readonly number[];
-  index: number;
-  mark(i: number): void;
-  scrollToIndex(i: number, smooth?: boolean): void;
-}
-
-/** 一列滚轮：可点击选项，也可滚动，滚动停下后吸附到最接近的项。 */
-function buildWheel(values: readonly number[], index: number, label: string, onIndex: () => void): Wheel {
-  const host = el("div", "time-wheel");
-  host.setAttribute("role", "listbox");
-  host.setAttribute("aria-label", label);
-
-  const padTop = el("div", "time-wheel-pad");
-  padTop.style.height = `${PAD_ITEMS * ITEM_H}px`;
-  host.append(padTop);
-
-  const items: HTMLButtonElement[] = [];
-  values.forEach((v, i) => {
-    const b = el("button", "time-wheel-item") as HTMLButtonElement;
-    b.type = "button";
-    b.setAttribute("role", "option");
-    b.dataset.index = String(i);
-    b.textContent = pad2(v);
-    b.style.height = `${ITEM_H}px`;
-    b.addEventListener("click", () => wheel.scrollToIndex(i, true));
-    host.append(b);
-    items.push(b);
-  });
-
-  const padBottom = el("div", "time-wheel-pad");
-  padBottom.style.height = `${PAD_ITEMS * ITEM_H}px`;
-  host.append(padBottom);
-
-  const mark = (i: number) => {
-    wheel.index = clampIndex(i, values.length);
-    items.forEach((b, k) => {
-      const on = k === wheel.index;
-      b.classList.toggle("selected", on);
-      b.setAttribute("aria-selected", on ? "true" : "false");
-    });
-  };
-
-  const scrollToIndex = (i: number, smooth = false) => {
-    const j = clampIndex(i, values.length);
-    mark(j);
-    host.scrollTo({ top: scrollFromIndex(j, ITEM_H), behavior: smooth ? "smooth" : "auto" });
-    onIndex();
-  };
-
-  const wheel: Wheel = { host, values, index, mark, scrollToIndex };
-
-  // 滚动停下后吸附（合并连续 scroll 事件，避免抖动）
-  let settle = 0;
-  host.addEventListener("scroll", () => {
-    window.clearTimeout(settle);
-    settle = window.setTimeout(() => {
-      const i = indexFromScroll(host.scrollTop, ITEM_H, values.length);
-      mark(i);
-      const target = scrollFromIndex(i, ITEM_H);
-      if (Math.abs(host.scrollTop - target) > 0.5) host.scrollTo({ top: target });
-      onIndex();
-    }, 90);
-  }, { passive: true });
-
-  mark(index);
-  // 首帧定位到当前值（布局完成后才有正确的滚动范围）
-  window.requestAnimationFrame(() => {
-    host.scrollTop = scrollFromIndex(index, ITEM_H);
-  });
-  return wheel;
-}
 
 export interface TimePickerOptions {
   /** 当前值 "HH:MM"；非法值回退 09:00。 */
@@ -94,19 +17,18 @@ export interface TimePickerOptions {
   title: string;
 }
 
-/**
- * 打开时间选择器，返回 Promise<string | null>：确定为规范化的 "HH:MM"，取消或关闭为 null。
- * 弹层附加到 document.body，与表单 sheet 保持一致。
- */
+/** 打开时间选择浮窗，返回 Promise<string | null>：选定则回 "HH:MM"，取消或关闭为 null。 */
 export function openTimePicker(opts: TimePickerOptions): Promise<string | null> {
   const [startH, startM] = parseTime(normalizeTime(opts.value));
+  let hour = startH;
+  let minute = startM;
 
   return new Promise<string | null>((resolve) => {
     const overlay = el("div", "overlay time-picker-overlay");
-    const sheet = el("section", "sheet time-picker-sheet");
-    sheet.setAttribute("role", "dialog");
-    sheet.setAttribute("aria-modal", "true");
-    sheet.setAttribute("aria-label", opts.title);
+    const dialog = el("section", "time-picker-dialog");
+    dialog.setAttribute("role", "dialog");
+    dialog.setAttribute("aria-modal", "true");
+    dialog.setAttribute("aria-label", opts.title);
 
     let done = false;
     const finish = (value: string | null) => {
@@ -118,47 +40,71 @@ export function openTimePicker(opts: TimePickerOptions): Promise<string | null> 
       resolve(value);
     };
 
-    const head = el("div", "sheet-head");
-    head.append(el("h2", "sheet-title", opts.title));
-    const closeBtn = el("button", "sheet-close");
+    const head = el("div", "time-picker-head");
+    head.append(el("h2", "time-picker-title", opts.title));
+    const closeBtn = el("button", "time-picker-close");
     closeBtn.type = "button";
     closeBtn.setAttribute("aria-label", t("close"));
     closeBtn.append(iconEl("x", 20));
     closeBtn.addEventListener("click", () => finish(null));
     head.append(closeBtn);
-    sheet.append(head);
+    dialog.append(head);
 
-    const body = el("div", "time-picker-body");
-
-    // 顶部实时读数：大号数字，跟随主题文字色
+    // 大号读数：时、分各自是可点按钮，点击弹出宿主原生选项菜单
     const readout = el("div", "time-readout");
-    const readoutHour = el("span", "time-readout-num");
-    const readoutMin = el("span", "time-readout-num");
-    readout.append(readoutHour, el("span", "time-readout-colon", ":"), readoutMin);
-    body.append(readout);
+    const hourBtn = el("button", "time-readout-num") as HTMLButtonElement;
+    const minBtn = el("button", "time-readout-num") as HTMLButtonElement;
+    hourBtn.type = "button";
+    minBtn.type = "button";
+    readout.append(hourBtn, el("span", "time-readout-colon", ":"), minBtn);
+    dialog.append(readout);
+    dialog.append(el("p", "time-picker-hint", t("timePickerHint")));
 
-    const syncReadout = () => {
-      readoutHour.textContent = pad2(HOURS[hourWheel.index]);
-      readoutMin.textContent = pad2(MINUTES[minWheel.index]);
+    // 常用时间：点一下即选定并关闭
+    const chips = el("div", "time-quick");
+    const chipBtns: HTMLButtonElement[] = [];
+    for (const time of QUICK_TIMES) {
+      const chip = el("button", "time-quick-chip", time) as HTMLButtonElement;
+      chip.type = "button";
+      chip.dataset.time = time;
+      chip.addEventListener("click", () => finish(time));
+      chips.append(chip);
+      chipBtns.push(chip);
+    }
+    dialog.append(chips);
+
+    const sync = () => {
+      hourBtn.textContent = pad2(hour);
+      minBtn.textContent = pad2(minute);
+      hourBtn.setAttribute("aria-label", `${t("timeHour")} ${pad2(hour)}`);
+      minBtn.setAttribute("aria-label", `${t("timeMinute")} ${pad2(minute)}`);
+      const current = formatTime(hour, minute);
+      for (const chip of chipBtns) chip.classList.toggle("selected", chip.dataset.time === current);
     };
 
-    const wheelsWrap = el("div", "time-wheels");
-    const highlight = el("div", "time-highlight");
-    highlight.setAttribute("aria-hidden", "true");
-    wheelsWrap.append(highlight);
-
-    const hourWheel = buildWheel(HOURS, startH, t("timeHour"), syncReadout);
-    const minWheel = buildWheel(MINUTES, startM, t("timeMinute"), syncReadout);
-    hourWheel.host.classList.add("time-wheel-hour");
-    minWheel.host.classList.add("time-wheel-minute");
-    const sep = el("span", "time-wheel-sep", ":");
-    sep.setAttribute("aria-hidden", "true");
-    wheelsWrap.append(hourWheel.host, sep, minWheel.host);
-    body.append(wheelsWrap);
-
-    const labels = el("div", "time-wheel-labels");
-    labels.append(el("span", "time-wheel-label", t("timeHour")), el("span", "time-wheel-label", t("timeMinute")));
-    body.append(labels);
+    // 精确选择：复用宿主原生菜单；连点只开一个，取消或失败都保持原值
+    let picking = false;
+    const pick = async (values: readonly number[], current: number, at: HTMLElement, apply: (v: number) => void) => {
+      if (picking || done) return;
+      picking = true;
+      try {
+        const chosen = await nt.ui.choose(
+          values.map((v) => ({ value: String(v), label: pad2(v) })),
+          { at, value: String(current) },
+        );
+        const v = chosen === null ? NaN : Number(chosen);
+        if (!done && values.includes(v)) {
+          apply(v);
+          sync();
+        }
+      } catch (err) {
+        console.warn("[countdown] 时间菜单打开失败", err);
+      } finally {
+        picking = false;
+      }
+    };
+    hourBtn.addEventListener("click", () => void pick(HOURS, hour, hourBtn, (v) => { hour = v; }));
+    minBtn.addEventListener("click", () => void pick(MINUTES, minute, minBtn, (v) => { minute = v; }));
 
     const actions = el("div", "time-picker-actions");
     const cancel = el("button", "time-picker-cancel") as HTMLButtonElement;
@@ -168,12 +114,11 @@ export function openTimePicker(opts: TimePickerOptions): Promise<string | null> 
     const confirm = el("button", "time-picker-confirm") as HTMLButtonElement;
     confirm.type = "button";
     confirm.textContent = t("save");
-    confirm.addEventListener("click", () => finish(formatTime(HOURS[hourWheel.index], MINUTES[minWheel.index])));
+    confirm.addEventListener("click", () => finish(formatTime(hour, minute)));
     actions.append(cancel, confirm);
-    body.append(actions);
+    dialog.append(actions);
 
-    sheet.append(body);
-    overlay.append(sheet);
+    overlay.append(dialog);
 
     const onKey = (ev: KeyboardEvent) => {
       if (ev.key === "Escape") {
@@ -181,12 +126,7 @@ export function openTimePicker(opts: TimePickerOptions): Promise<string | null> 
         finish(null);
       } else if (ev.key === "Enter") {
         ev.preventDefault();
-        finish(formatTime(HOURS[hourWheel.index], MINUTES[minWheel.index]));
-      } else if (ev.key === "ArrowUp" || ev.key === "ArrowDown") {
-        const step = ev.key === "ArrowUp" ? -1 : 1;
-        const active = hourWheel.host.contains(document.activeElement) ? hourWheel : minWheel;
-        active.scrollToIndex(active.index + step, true);
-        ev.preventDefault();
+        finish(formatTime(hour, minute));
       }
     };
 
@@ -198,8 +138,8 @@ export function openTimePicker(opts: TimePickerOptions): Promise<string | null> 
     });
     document.addEventListener("keydown", onKey, true);
     document.body.append(overlay);
-    sheet.tabIndex = -1;
-    sheet.focus({ preventScroll: true });
-    syncReadout();
+    dialog.tabIndex = -1;
+    dialog.focus({ preventScroll: true });
+    sync();
   });
 }

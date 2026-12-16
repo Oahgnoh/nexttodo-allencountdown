@@ -205,7 +205,7 @@ function notifySection(): HTMLElement {
   row.append(sw);
   card.append(row);
 
-  // 全局提醒时刻：点按整行打开双列滚轮选择器，选定后即时保存并重排所有提醒
+  // 全局提醒时刻：点按整行打开简洁浮窗，常用时间一键选定，选定后即时保存并重排所有提醒
   const timeRow = el("button", "settings-switch-row settings-time-row") as HTMLButtonElement;
   timeRow.type = "button";
   timeRow.setAttribute("aria-haspopup", "dialog");
