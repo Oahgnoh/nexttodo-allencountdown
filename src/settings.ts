@@ -212,6 +212,9 @@ function notifySection(): HTMLElement {
   timeInput.value = notifyTimeValue;
   timeInput.setAttribute("aria-label", t("notifyTime"));
   timeInput.addEventListener("change", () => {
+    // 选完时间后立即失焦，避免输入框一直保留焦点/选中框。
+    // 延后一帧，让系统时间选择器先完成关闭，避免在部分移动端打断选择动作。
+    window.requestAnimationFrame(() => timeInput.blur());
     const value = notifyTimeValue || "09:00";
     const next = timeInput.value || value;
     if (next === value) return;
