@@ -11,6 +11,36 @@
   overflow: hidden;
 }
 
+/* PC 端不显示任何滚动条：滚动能力保留，只隐藏可视条（含 base.css 的桌面细滚动条）。
+   同时锁死横向溢出：分类切换与详情入场的横移动画、超长文本都不再偶尔带出左右滚动条。 */
+html,
+body,
+* {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+html,
+body {
+  /* 文档本身永不滚动：滚动只发生在 .list-host / .detail-overlay 内部，
+     这样根元素既不会有上下滚动条，也不会因横移动画冒出左右滚动条 */
+  width: 100%;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.list-host,
+.detail-overlay,
+.sheet-body {
+  overflow-x: hidden;
+}
+
+*::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
 .page-modal {
   padding: 0;
 }
