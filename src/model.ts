@@ -169,7 +169,8 @@ export function newEntry(type: EntryType, order: number): Entry {
     name: "",
     note: "",
     date: dateStr(todayStart()),
-    repeat: type === "birthday" ? "yearly" : "none",
+    // 生日与纪念日新建默认每年重复（纪念日按周年），倒数日默认不重复
+    repeat: type === "birthday" || type === "anniversary" ? "yearly" : "none",
     timing: "up",
     // 新建默认当天提醒；全局总开关默认关闭，用户需在设置页打开后才会收到通知
     remind: "day",

@@ -86,6 +86,9 @@ export default async function runModelTests(m) {
   const ne = newEntry("birthday", 1);
   eq(ne.id.startsWith("id-"), true, "新条目 id 来自 nt.id()");
   eq(ne.date, m.dateStr(new Date()), "新条目默认今天");
+  eq(newEntry("anniversary", 1).repeat, "yearly", "新建纪念日默认每年（周年）重复");
+  eq(newEntry("birthday", 1).repeat, "yearly", "新建生日默认每年重复");
+  eq(newEntry("countdown", 1).repeat, "none", "新建倒数日默认不重复");
 
   // 10 下次周年推算
   const ann = (date, timing = "up") => ({ id: "x", type: "anniversary", icon: "heart", color: "orange", name: "x", date, repeat: "yearly", timing, pinned: false, order: 0, createdAt: 0 });
