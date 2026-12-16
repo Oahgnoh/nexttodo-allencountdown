@@ -25,7 +25,6 @@ import { iconEl, normalizeIcon } from "./icons";
 import { syncContext } from "./env";
 import { cap, el, ntEl } from "./dom";
 import { type FormSheet, showForm } from "./form";
-import { scheduleNotifySync } from "./notify";
 import { FILTERS, type Filter, loadPrefs, savedFilter, saveFilter } from "./prefs";
 
 const app = document.querySelector<HTMLElement>("#app")!;
@@ -1202,8 +1201,6 @@ async function runReload(opts: { keepScroll?: boolean }): Promise<boolean> {
       entriesSignature = sig;
       void draw(opts);
     }
-    // 条目变化/跨天后更新通知排程（总开关与时机分别存在设置页和条目里）
-    scheduleNotifySync(600);
   } catch (err) {
     ok = false;
     console.warn("[countdown] 读取数据失败，稍后重试", err);
@@ -1290,8 +1287,6 @@ nt.on("context", () => {
 
 async function start(attempt = 0) {
   await loadPrefs();
-  // 启动时排一次；跨天与后台补排交给后台页，前台只在数据变化时重算
-  scheduleNotifySync(0);
   filter = savedFilter();
   const ok = await reload();
   if (!ok && attempt < 2) {

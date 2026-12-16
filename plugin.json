@@ -10,7 +10,7 @@
   "author": {
     "name": "Oahgnoh"
   },
-  "version": "1.35.8",
+  "version": "1.35.9",
   "api": "1.0",
   "categories": [
     "view",
@@ -21,7 +21,7 @@
     "phone",
     "computer"
   ],
-  "permissions": ["notify"],
+  "permissions": [],
   "pages": [
     {
       "id": "countdown",
@@ -33,6 +33,5 @@
       "file": "index.html"
     }
   ],
-  "settings": "settings.html",
-  "background": "background.html"
+  "settings": "settings.html"
 }

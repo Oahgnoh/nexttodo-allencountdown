@@ -142,28 +142,6 @@ export default async function runModelTests(m) {
   eq(m.nextAgeOf(mk("birthday", "2000-02-29"), T(2025, 2, 27)), 25, "2/29 将满25");
   eq(m.nextAgeOf(mk("anniversary", "1990-03-15"), T(2024, 3, 20)), null, "非生日无将满周岁");
 
-  // 11b 提醒用的下一次发生日：重复日顺延，过去的单次日不再提醒，归档项不提醒
-  eq(
-    m.dateStr(m.nextOccurrenceOf(mk("birthday", "1990-03-15"), T(2024, 3, 16))),
-    "2025-03-15",
-    "生日下次发生日顺延到下一年",
-  );
-  eq(
-    m.dateStr(m.nextOccurrenceOf(mk("countdown", "2024-01-01"), T(2024, 1, 1))),
-    "2024-01-01",
-    "单次倒数日当天仍可提醒",
-  );
-  eq(
-    m.nextOccurrenceOf(mk("countdown", "2020-01-01"), T(2024, 1, 1)),
-    null,
-    "已过且不重复的倒数日不再提醒",
-  );
-  eq(
-    m.nextOccurrenceOf({ ...mk("birthday", "1990-03-15"), archived: true }, T(2024, 3, 1)),
-    null,
-    "归档条目不提醒",
-  );
-
   // 12 存储格式带版本号，旧数据加载时自动迁移
   const storage = new Map();
   const original = globalThis.nt.storage;
@@ -181,7 +159,6 @@ export default async function runModelTests(m) {
     date: "2024-01-01",
     repeat: "yearly",
     timing: "down",
-    remind: "before1",
     color: "pink",
     shape: "rounded",
     note: "一起看海",
@@ -192,16 +169,16 @@ export default async function runModelTests(m) {
   });
   const saved = storage.get("entry/a");
   eq(
-    [saved.v, saved.id, saved.name, saved.note, saved.pinned, saved.archived, saved.order, saved.timing, saved.remind, saved.color, saved.shape],
-    [m.ENTRY_SCHEMA, "a", "在一起", "一起看海", true, false, 3, "down", "before1", "pink", "rounded"],
-    "保存带 schema 版本与全部字段（含备注、归档、提醒、配色与形状）",
+    [saved.v, saved.id, saved.name, saved.note, saved.pinned, saved.archived, saved.order, saved.timing, saved.color, saved.shape],
+    [m.ENTRY_SCHEMA, "a", "在一起", "一起看海", true, false, 3, "down", "pink", "rounded"],
+    "保存带 schema 版本与全部字段（含备注、归档、配色与形状）",
   );
 
   storage.clear();
   storage.set("entry/old", { id: "old", type: "birthday", icon: "🎂", name: "旧生日", date: "2000-02-29", repeat: "none", remind: 5 });
   const loaded = await m.loadEntries();
   eq(loaded.length, 1, "旧数据可加载");
-  eq([loaded[0].icon, loaded[0].repeat, loaded[0].pinned, loaded[0].date, loaded[0].timing, loaded[0].remind, loaded[0].color, loaded[0].shape, loaded[0].note, loaded[0].archived], ["cake", "yearly", false, "2000-02-29", "up", "day", "purple", "circle", "", false], "旧表情映射、生日强制每年、缺失字段补默认（提醒按当天、配色按类型、形状为圆形、备注为空、未归档）");
+  eq([loaded[0].icon, loaded[0].repeat, loaded[0].pinned, loaded[0].date, loaded[0].timing, loaded[0].color, loaded[0].shape, loaded[0].note, loaded[0].archived], ["cake", "yearly", false, "2000-02-29", "up", "purple", "circle", "", false], "旧表情映射、生日强制每年、缺失字段补默认（配色按类型、形状为圆形、备注为空、未归档）");
   storage.set("entry/oldann", { id: "oldann", type: "anniversary", icon: "heart", name: "旧纪念日", date: "2020-01-01", repeat: "yearly", timing: "down", color: "blue" });
   const withDown = (await m.loadEntries()).find((x) => x.id === "oldann");
   eq([withDown.timing, withDown.color], ["down", "blue"], "旧数据已有 timing=down、color=blue 时保留");
@@ -234,7 +211,7 @@ export default async function runModelTests(m) {
 
   // saveEntry 对宿主瞬时写入失败的幂等重试
   const restoreSleep = m.__setWriteSleep(async () => {});
-  const sample = { id: "r", type: "countdown", icon: "clock", name: "重试", date: "2030-01-01", repeat: "none", remind: "day", color: "green", shape: "circle", note: "", pinned: false, archived: false, order: 1, createdAt: 1 };
+  const sample = { id: "r", type: "countdown", icon: "clock", name: "重试", date: "2030-01-01", repeat: "none", color: "green", shape: "circle", note: "", pinned: false, archived: false, order: 1, createdAt: 1 };
   // 瞬时失败一次后成功：应写入且只调用 2 次
   {
     let calls = 0;

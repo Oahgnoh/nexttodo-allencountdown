@@ -4,9 +4,7 @@ import {
   type Entry,
   type EntryType,
   type Repeat,
-  type Reminder,
   type Timing,
-  REMINDERS,
   ageOf,
   cardDisplayOf,
   defaultIcon,
@@ -14,12 +12,11 @@ import {
   newEntry,
   normalizeColor,
   normalizeShape,
-  normalizeReminder,
   parseDate,
   saveEntry,
   todayStart,
 } from "./model";
-import { formatFormDate, iconLabel, previewText, reminderLabel, repeatLabel, t } from "./i18n";
+import { formatFormDate, iconLabel, previewText, repeatLabel, t } from "./i18n";
 import { ENTRY_ICONS, iconEl, normalizeIcon } from "./icons";
 import { cap, el, ntEl } from "./dom";
 import { savedShape, saveShape } from "./prefs";
@@ -83,7 +80,7 @@ function onEnter(node: HTMLElement, fn: () => void) {
  */
 /** 表单可编辑字段的快照：用于判断用户是否改过内容，避免误关时静默丢失。 */
 function fieldKey(e: Entry): string {
-  return JSON.stringify([e.name, e.note, e.date, e.type, e.repeat, e.timing, e.remind, e.icon, e.color, e.shape]);
+  return JSON.stringify([e.name, e.note, e.date, e.type, e.repeat, e.timing, e.icon, e.color, e.shape]);
 }
 
 export function showForm(opts: FormSheetOptions): FormSheet {
@@ -96,7 +93,6 @@ export function showForm(opts: FormSheetOptions): FormSheet {
   draft.icon = normalizeIcon(draft.icon || "", defaultIcon(draft.type));
   draft.color = normalizeColor(draft.color, draft.type);
   draft.shape = isNew ? savedShape() : normalizeShape(draft.shape);
-  draft.remind = normalizeReminder(draft.remind);
   const title = t(isNew ? `create${cap(draft.type)}` : `edit${cap(draft.type)}`);
 
   let busy = false;
@@ -456,40 +452,14 @@ export function showForm(opts: FormSheetOptions): FormSheet {
     if (!timingRow) return;
     const show = draft.repeat === "yearly";
     timingRow.hidden = !show;
+    // 宿主按 :last-of-type 给字段组最后一行圆角；隐藏的计时方式行仍占最后位置，需手动补上底部圆角
+    fields.classList.toggle("timing-hidden", !show);
     if (!show && draft.timing !== "up") {
       draft.timing = "up";
       if (timingValue) timingValue.textContent = t("timingUp");
     }
   }
   syncTimingRow();
-
-  // 提醒时机：每个条目单独设置，真正是否发出由设置页的总开关决定；排在所有重复/计时项之后
-  const remindField = buildRow("remind-row", "bell", "remind", reminderLabel(draft.remind));
-  const remindRow = remindField.row;
-  const remindValue = remindField.val;
-  remindRow.setAttribute("aria-haspopup", "menu");
-  let remindBusy = false;
-  remindRow.addEventListener("click", async () => {
-    if (remindBusy) return;
-    if (iconSheet.classList.contains("open")) closeIconSheet();
-    remindBusy = true;
-    try {
-      const picked = await nt.ui.choose(
-        REMINDERS.map((r) => ({ value: r, label: reminderLabel(r) })),
-        { at: remindRow, value: draft.remind },
-      );
-      if (picked) {
-        draft.remind = picked as Reminder;
-        remindValue.textContent = reminderLabel(picked);
-      }
-    } catch {
-      // 取消或不可用：保持原值
-    } finally {
-      remindBusy = false;
-    }
-  });
-  fields.append(remindRow);
-
   // ---- 备注：可选的多行文字，展示在详情页底部 ----
   const noteCard = el("div", "note-card");
   const noteHead = el("div", "note-head");

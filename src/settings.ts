@@ -16,15 +16,8 @@ import { formatShortDate, t } from "./i18n";
 import { iconEl, normalizeIcon } from "./icons";
 import { syncContext } from "./env";
 import { cap, el, ntEl } from "./dom";
-import { normalizeTime } from "./time";
-import { canNotify, notifyEnabled, notifyTime, saveNotifyEnabled, saveNotifyTime, scheduleNotifySync, syncNotifications } from "./notify";
 
 const app = document.querySelector<HTMLElement>("#app")!;
-
-/** 通知总开关的当前值，启动时从存储读取；网页版不支持时只显示说明。 */
-let notifyOn = false;
-/** 全局提醒时刻（HH:MM），启动时从存储读取。 */
-let notifyTimeValue = "09:00";
 
 let entries: Entry[] = [];
 /** 上次绘制时的数据签名：数据事件重读后内容没变就不重绘，避免整页重建与滚动/焦点跳动。 */
@@ -179,70 +172,6 @@ function sectionHead(title: string, count?: number): HTMLElement {
   return head;
 }
 
-/** 通知总开关：每个条目的提醒时机在表单里设置，这里只控制是否真的发送。 */
-function notifySection(): HTMLElement {
-  const section = el("section", "settings-section");
-  section.append(sectionHead(t("notifyTitle")));
-  section.append(el("p", "settings-sub", t("notifySub")));
-  if (!canNotify()) {
-    section.append(el("p", "settings-sub", t("notifyUnsupported")));
-    return section;
-  }
-  const card = el("div", "settings-card settings-switch-card");
-  const row = el("label", "settings-switch-row");
-  row.append(el("span", "settings-switch-main", t("notifySwitch")));
-  const sw = ntEl("nt-switch", "settings-switch") as HTMLInputElement;
-  sw.checked = notifyOn;
-  sw.addEventListener("change", () => {
-    const on = sw.checked;
-    void saveNotifyEnabled(on)
-      .then(() => {
-        notifyOn = on;
-        return syncNotifications();
-      })
-      .catch((err) => console.warn("[countdown] 保存通知开关失败", err));
-  });
-  row.append(sw);
-  card.append(row);
-
-  // 全局提醒时刻：系统原生时间输入框，点开由系统弹选择器，改完即时保存并重排所有提醒
-  const timeRow = el("label", "settings-switch-row settings-time-row");
-  timeRow.append(el("span", "settings-switch-main", t("notifyTime")));
-  const timeInput = el("input", "notify-time-input") as HTMLInputElement;
-  timeInput.type = "time";
-  timeInput.value = notifyTimeValue;
-  timeInput.setAttribute("aria-label", t("notifyTime"));
-  // 与列表卡片的 quiet-focus 同款：指针点开选择器期间不画焦点框；真正失焦后恢复，
-  // 之后用户用键盘主动聚焦仍能看到焦点框，保留可访问性。这样「取消 / 点外部」也不会残留选中框。
-  const quiet = () => {
-    timeInput.classList.add("quiet-focus");
-    window.requestAnimationFrame(() => timeInput.blur());
-  };
-  timeInput.addEventListener("pointerdown", quiet);
-  timeInput.addEventListener("blur", () => timeInput.classList.remove("quiet-focus"));
-  timeInput.addEventListener("change", () => {
-    const value = normalizeTime(notifyTimeValue);
-    // 原生「清除」会把 value 置空：回退到当前值并写回显示，避免界面被清空而存储仍是旧值。
-    const next = normalizeTime(timeInput.value || value);
-    timeInput.value = next;
-    quiet();
-    if (next === value) return;
-    void saveNotifyTime(next)
-      .then(() => {
-        notifyTimeValue = next;
-        return syncNotifications();
-      })
-      .catch((err) => {
-        timeInput.value = value;
-        console.warn("[countdown] 保存提醒时间失败", err);
-      });
-  });
-  timeRow.append(timeInput);
-  card.append(timeRow);
-  section.append(card);
-  return section;
-}
-
 function archiveSection(): HTMLElement {
   const section = el("section", "settings-section");
   const archived = entries.filter((e) => e.archived);
@@ -367,7 +296,6 @@ function draw() {
   const scrollY = window.scrollY;
   const page = el("div", "settings-page");
   page.append(el("h1", "settings-title", t("settingsTitle")));
-  page.append(notifySection());
   page.append(archiveSection());
   page.append(batchSection());
 
@@ -406,13 +334,10 @@ async function reload(): Promise<boolean> {
     entriesSignature = sig;
     draw();
   }
-  // 条目增删、归档变化后也要更新通知排程
-  scheduleNotifySync(600);
   return true;
 }
 
 async function start(attempt = 0) {
-  [notifyOn, notifyTimeValue] = await Promise.all([notifyEnabled(), notifyTime()]);
   const ok = await reload();
   if (!ok && attempt < 2) {
     window.setTimeout(() => void start(attempt + 1), 400);

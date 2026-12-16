@@ -10,9 +10,6 @@ export type EntryColor = "blue" | "teal" | "green" | "orange" | "red" | "pink" |
 export const ENTRY_COLORS: EntryColor[] = ["blue", "indigo", "purple", "pink", "red", "orange", "green", "teal"];
 /** 纪念日的展示方式：up 正计时（累计已过天数，默认），down 倒计时（距下一次周年）。 */
 export type Timing = "up" | "down";
-/** 提醒时机：off 关闭 / day 当天 / before1 前一天 / before7 一周前。 */
-export type Reminder = "off" | "day" | "before1" | "before7";
-export const REMINDERS: Reminder[] = ["off", "day", "before1", "before7"];
 /** 图标底色形状：circle 圆形（默认），rounded 大圆角方形。 */
 export type IconShape = "circle" | "rounded";
 export const ICON_SHAPES: IconShape[] = ["circle", "rounded"];
@@ -28,7 +25,6 @@ export interface Entry {
   date: string;
   repeat: Repeat;
   timing: Timing;
-  remind: Reminder;
   pinned: boolean;
   archived: boolean;
   order: number;
@@ -50,7 +46,7 @@ function isEntry(v: unknown): v is Entry {
   );
 }
 
-/** 读取所有条目；顺便把旧数据补成当前格式（旧的非字符串 remind 值回退为默认当天）。 */
+/** 读取所有条目；顺便把旧数据补成当前格式（旧 remind 字段与未知字段会被自然丢弃）。 */
 export async function loadEntries(): Promise<Entry[]> {
   const keys = (await nt.storage.keys()).filter((key) => key.startsWith(PREFIX));
   // 并行读取，避免条目多时逐个等待造成 N+1 往返。
@@ -85,7 +81,6 @@ function migrate(e: Entry): Entry {
     repeat,
     // 倒计时（距下一次周年）只对每年重复的纪念日有意义，其余一律归正计时
     timing: e.type === "anniversary" && repeat === "yearly" && e.timing === "down" ? "down" : "up",
-    remind: normalizeReminder(e.remind),
     pinned: e.pinned === true,
     archived: e.archived === true,
     order: typeof e.order === "number" ? e.order : 0,
@@ -97,13 +92,8 @@ function normalizeRepeat(r: unknown): Repeat {
   return r === "daily" || r === "weekly" || r === "monthly" || r === "yearly" || r === "none" ? r : "none";
 }
 
-/** 提醒时机兜底：旧数据（含早期数字字段）与非法值按默认「当天」处理，显式 off 才关闭。 */
-export function normalizeReminder(r: unknown): Reminder {
-  return (REMINDERS as unknown[]).includes(r) ? (r as Reminder) : "day";
-}
-
-/** 存储格式版本：v6 增加提醒时机 remind（旧数据缺省按当天）。 */
-export const ENTRY_SCHEMA = 6;
+/** 存储格式版本：v5 增加备注 note 与归档 archived（旧数据缺省为空 / 未归档）。 */
+export const ENTRY_SCHEMA = 5;
 
 /** 写出存储时的字段清单集中在这里，避免 saveEntry 与 migrate 各维护一份。 */
 function toStored(e: Entry) {
@@ -119,7 +109,6 @@ function toStored(e: Entry) {
     date: e.date,
     repeat: e.repeat,
     timing: e.timing,
-    remind: e.remind,
     pinned: e.pinned,
     archived: e.archived,
     order: e.order,
@@ -206,8 +195,6 @@ export function newEntry(type: EntryType, order: number): Entry {
     // 生日与纪念日新建默认每年重复（纪念日按周年），倒数日默认不重复
     repeat: type === "birthday" || type === "anniversary" ? "yearly" : "none",
     timing: "up",
-    // 新建默认当天提醒；全局总开关默认关闭，用户需在设置页打开后才会收到通知
-    remind: "day",
     pinned: false,
     archived: false,
     order,
@@ -405,22 +392,6 @@ export function nextAnniversaryOf(e: Entry, today: Date): NextAnniversary | null
     next = sameMonthDay(y, base.getMonth(), base.getDate());
   }
   return { years: next.getFullYear() - base.getFullYear(), date: next, days: diffDays(today, next) };
-}
-
-/**
- * 下一次需要提醒的日期：纪念日按周年，生日/倒数日按重复规则。
- * 已过且不再重复的日子返回 null；归档条目不提醒。
- */
-export function nextOccurrenceOf(e: Entry, today: Date): Date | null {
-  if (e.archived) return null;
-  const base = parseDate(e.date);
-  const repeat = effectiveRepeat(e);
-  if (e.type === "anniversary") {
-    if (repeat === "none") return base.getTime() > today.getTime() ? base : null;
-    return nextAnniversaryOf(e, today)?.date ?? null;
-  }
-  const occ = occurrenceOnOrAfter(base, repeat, today);
-  return occ.getTime() >= today.getTime() ? occ : null;
 }
 
 /** 周岁年龄（生日用）。2/29 生日在非闰年按 2/28 计。 */

@@ -66,63 +66,6 @@
   overflow-wrap: break-word;
 }
 
-.settings-switch-card {
-  padding: 4px var(--nt-space);
-}
-
-.settings-switch-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 56px;
-  cursor: pointer;
-}
-
-.settings-switch-main {
-  min-width: 0;
-  font-size: 15px;
-  color: var(--nt-text);
-  overflow-wrap: break-word;
-}
-
-.settings-switch {
-  flex: none;
-}
-
-/* 全局提醒时刻：与开关同一张卡片内另起一行，用分隔线隔开 */
-.settings-time-row {
-  border-top: 0.5px solid var(--nt-outline-variant);
-}
-
-/* 系统原生时间输入框：跟随主题，和设置页其它控件同一语言 */
-.notify-time-input {
-  flex: none;
-  width: 104px;
-  min-height: 40px;
-  padding: 0 10px;
-  border: 1px solid var(--nt-outline-variant);
-  border-radius: var(--nt-radius-small);
-  background: var(--nt-surface-low, var(--nt-surface));
-  color: var(--nt-text);
-  font-family: var(--nt-font);
-  font-size: 15px;
-  font-variant-numeric: tabular-nums;
-  text-align: center;
-  cursor: pointer;
-  /* 让原生时间控件的图标与深浅色主题一致 */
-  color-scheme: light;
-}
-
-:root[data-scheme="dark"] .notify-time-input {
-  color-scheme: dark;
-}
-
-/* 指针点开系统时间选择器期间不画焦点框（取消/点外部也不残留）；键盘聚焦时仍有框 */
-.notify-time-input.quiet-focus:focus-visible {
-  outline: none;
-}
-
 .settings-card {
   border-radius: var(--nt-radius);
   background: var(--nt-group);
@@ -437,4 +380,3 @@
     margin-left: auto;
   }
 }
-

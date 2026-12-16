@@ -115,19 +115,6 @@ const DICT: Record<string, Pair> = {
   timing: ["计时方式", "Timing"],
   timingUp: ["正计时", "Count up"],
   timingDown: ["倒计时", "Count down"],
-  remind: ["提醒时机", "Reminder"],
-  remindOff: ["关闭", "Off"],
-  remindDay: ["当天", "On the day"],
-  remindBefore1: ["前一天", "1 day before"],
-  remindBefore7: ["一周前", "1 week before"],
-  notifyTitle: ["通知提醒", "Notifications"],
-  notifySub: ["打开后，在设定时间按每个日子设置的时机发送系统通知；网页版不支持通知。", "When on, send a system notification at the set time on each date's timing. Not available in the web app."],
-  notifySwitch: ["发送通知提醒", "Send reminders"],
-  notifyTime: ["提醒时间", "Reminder time"],
-  notifyUnsupported: ["当前设备不支持系统通知", "System notifications aren't supported on this device"],
-  notifyBodyDay: ["今天是「{name}」", "Today is {name}"],
-  notifyBodyBefore1: ["明天是「{name}」", "{name} is tomorrow"],
-  notifyBodyBefore7: ["一周后是「{name}」", "{name} is in a week"],
   turning: ["将满 {n} 岁", "Turning {n}"],
   color: ["颜色", "Color"],
   colorBlue: ["蓝色", "Blue"],
@@ -269,9 +256,4 @@ export function iconLabel(name: string): string {
 export function repeatLabel(r: string, type?: string): string {
   if (type === "anniversary" && r === "yearly") return t("repeatYearlyAnniversary");
   return t(`repeat${r.charAt(0).toUpperCase()}${r.slice(1)}`);
-}
-
-/** 表单与详情共用的提醒时机文案。 */
-export function reminderLabel(r: string): string {
-  return t(`remind${r.charAt(0).toUpperCase()}${r.slice(1)}`);
 }
