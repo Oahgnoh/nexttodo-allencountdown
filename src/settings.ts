@@ -16,6 +16,7 @@ import { formatShortDate, t } from "./i18n";
 import { iconEl, normalizeIcon } from "./icons";
 import { syncContext } from "./env";
 import { cap, el, ntEl } from "./dom";
+import { normalizeTime } from "./time";
 import { canNotify, notifyEnabled, notifyTime, saveNotifyEnabled, saveNotifyTime, scheduleNotifySync, syncNotifications } from "./notify";
 
 const app = document.querySelector<HTMLElement>("#app")!;
@@ -211,12 +212,20 @@ function notifySection(): HTMLElement {
   timeInput.type = "time";
   timeInput.value = notifyTimeValue;
   timeInput.setAttribute("aria-label", t("notifyTime"));
-  timeInput.addEventListener("change", () => {
-    // 选完时间后立即失焦，避免输入框一直保留焦点/选中框。
-    // 延后一帧，让系统时间选择器先完成关闭，避免在部分移动端打断选择动作。
+  // 与列表卡片的 quiet-focus 同款：指针点开选择器期间不画焦点框；真正失焦后恢复，
+  // 之后用户用键盘主动聚焦仍能看到焦点框，保留可访问性。这样「取消 / 点外部」也不会残留选中框。
+  const quiet = () => {
+    timeInput.classList.add("quiet-focus");
     window.requestAnimationFrame(() => timeInput.blur());
-    const value = notifyTimeValue || "09:00";
-    const next = timeInput.value || value;
+  };
+  timeInput.addEventListener("pointerdown", quiet);
+  timeInput.addEventListener("blur", () => timeInput.classList.remove("quiet-focus"));
+  timeInput.addEventListener("change", () => {
+    const value = normalizeTime(notifyTimeValue);
+    // 原生「清除」会把 value 置空：回退到当前值并写回显示，避免界面被清空而存储仍是旧值。
+    const next = normalizeTime(timeInput.value || value);
+    timeInput.value = next;
+    quiet();
     if (next === value) return;
     void saveNotifyTime(next)
       .then(() => {

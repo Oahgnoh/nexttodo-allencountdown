@@ -118,6 +118,11 @@
   color-scheme: dark;
 }
 
+/* 指针点开系统时间选择器期间不画焦点框（取消/点外部也不残留）；键盘聚焦时仍有框 */
+.notify-time-input.quiet-focus:focus-visible {
+  outline: none;
+}
+
 .settings-card {
   border-radius: var(--nt-radius);
   background: var(--nt-group);
