@@ -7,8 +7,9 @@ Main features:
 - **Birthday**: days until the next birthday and the age they will turn.
 - **Manage**: browse by All / Anniversary / Countdown / Birthday, pin up to 3, edit, archive and delete; undo within 6 seconds after deleting or archiving.
 - **Style**: pick from 60 line icons, 8 colours and circle / rounded-square shapes; follows the host's light / dark theme automatically.
+- **Reminders**: set each date to remind you on the day, one day before, one week before, or never; turn on the single switch in the plugin's Settings to receive system notifications from NextTodo (not available in the web app).
 - **More**: tap a card for details, tap New to add; archived items live in the plugin's Settings page with batch delete.
-- **Data**: stored in the plugin's own space, no permissions required.
+- **Data**: stored in the plugin's own space; only the "send notifications" permission is used for reminders.
 
 ## Install
 

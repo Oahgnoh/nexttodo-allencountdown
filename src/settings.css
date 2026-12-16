@@ -66,6 +66,30 @@
   overflow-wrap: break-word;
 }
 
+.settings-switch-card {
+  padding: 4px var(--nt-space);
+}
+
+.settings-switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 56px;
+  cursor: pointer;
+}
+
+.settings-switch-main {
+  min-width: 0;
+  font-size: 15px;
+  color: var(--nt-text);
+  overflow-wrap: break-word;
+}
+
+.settings-switch {
+  flex: none;
+}
+
 .settings-card {
   border-radius: var(--nt-radius);
   background: var(--nt-group);

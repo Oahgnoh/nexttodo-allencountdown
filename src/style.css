@@ -1585,11 +1585,6 @@ body.form-open {
 .field-row[hidden] {
   display: none;
 }
-/* 计时方式行隐藏后，由「重复」行成为字段组最后一行，补上宿主 :last-of-type 缺失的底部圆角 */
-.fields.timing-hidden .repeat-row {
-  border-bottom-left-radius: var(--nt-radius);
-  border-bottom-right-radius: var(--nt-radius);
-}
 
 .form-error[hidden] {
   display: none;
