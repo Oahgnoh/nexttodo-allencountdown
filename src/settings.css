@@ -90,6 +90,33 @@
   flex: none;
 }
 
+/* 全局提醒时刻：与开关同一张卡片内另起一行，用分隔线隔开 */
+.settings-time-row {
+  border-top: 0.5px solid var(--nt-outline-variant);
+  cursor: default;
+}
+
+.notify-time-input {
+  flex: none;
+  width: 96px;
+  min-height: 40px;
+  padding: 0 8px;
+  border: 1px solid var(--nt-outline-variant);
+  border-radius: var(--nt-radius-small);
+  background: var(--nt-surface-low, var(--nt-surface));
+  color: var(--nt-text);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  cursor: pointer;
+  /* 让原生时间控件的图标与深浅色主题一致 */
+  color-scheme: light;
+}
+
+:root[data-scheme="dark"] .notify-time-input {
+  color-scheme: dark;
+}
+
 .settings-card {
   border-radius: var(--nt-radius);
   background: var(--nt-group);

@@ -1,6 +1,6 @@
 /**
- * 通知排程：设置页总开关 + 每条目提醒时机。
- * 只排未来 30 天内、本地上午 9 点的提醒；后台页定期重算，把新进入窗口的日子补排进去。
+ * 通知排程：设置页总开关 + 全局提醒时刻 + 每条目提醒时机。
+ * 只排未来 30 天内、设置页所选本地时刻（默认 09:00）的提醒；后台页定期重算，把新进入窗口的日子补排进去。
  * 不依赖 nt.notify.list()（接口 1.2 起），自己用 nt.storage 记录已排的 id 与触发时间。
  */
 
@@ -8,6 +8,8 @@ import { type Entry, type Reminder, dateStr, loadEntries, nextOccurrenceOf, toda
 import { t } from "./i18n";
 
 const SWITCH_KEY = "pref/notify";
+const TIME_KEY = "pref/notify-time";
+const DEFAULT_TIME = "09:00";
 const PLANNED_KEY = "remind/planned";
 /** 每台设备最多 20 条待发通知，优先排最近的。 */
 const MAX_NOTICES = 20;
@@ -15,7 +17,37 @@ const MAX_NOTICES = 20;
 const WINDOW_MS = 29 * 24 * 60 * 60 * 1000;
 /** 提前量不足 1 分钟的当作已过，避免「立即弹出」。 */
 const MIN_LEAD_MS = 60 * 1000;
-const HOUR = 9;
+
+/** 把 "HH:MM" 拆成时、分；非法值回退到默认 09:00。 */
+function parseTime(raw: unknown): [number, number] {
+  if (typeof raw === "string") {
+    const m = /^(\d{1,2}):(\d{2})$/.exec(raw);
+    if (m) {
+      const h = Number(m[1]);
+      const min = Number(m[2]);
+      if (h >= 0 && h <= 23 && min >= 0 && min <= 59) return [h, min];
+    }
+  }
+  return [9, 0];
+}
+
+/** 读取全局提醒时刻，返回规范化的 "HH:MM"。老用户或未设置过一律 09:00。 */
+export async function notifyTime(): Promise<string> {
+  try {
+    const raw = await nt.storage.get(TIME_KEY);
+    const [h, min] = parseTime(raw);
+    return `${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")}`;
+  } catch {
+    return DEFAULT_TIME;
+  }
+}
+
+/** 保存全局提醒时刻，规范化后写入（输入框被清空时回退默认）。 */
+export async function saveNotifyTime(value: string): Promise<void> {
+  const [h, min] = parseTime(value);
+  const normalized = `${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")}`;
+  await nt.storage.set(TIME_KEY, normalized);
+}
 
 interface Plan {
   id: string;
@@ -52,10 +84,10 @@ function daysBefore(r: Reminder): number {
   return 0;
 }
 
-/** 在提醒日的本地上午 9 点触发，不用 UTC。 */
-function reminderAt(day: Date, r: Reminder): number {
+/** 在提醒日的本地所选时刻触发，不用 UTC。 */
+function reminderAt(day: Date, r: Reminder, hour: number, minute: number): number {
   const offset = daysBefore(r);
-  return new Date(day.getFullYear(), day.getMonth(), day.getDate() - offset, HOUR, 0, 0, 0).getTime();
+  return new Date(day.getFullYear(), day.getMonth(), day.getDate() - offset, hour, minute, 0, 0).getTime();
 }
 
 function bodyOf(e: Entry, r: Reminder): string {
@@ -64,20 +96,20 @@ function bodyOf(e: Entry, r: Reminder): string {
 }
 
 /** 条目 → 一条待排通知；已过、太远或不会重复的日子返回 null。 */
-function planFor(e: Entry): Plan | null {
+function planFor(e: Entry, hour: number, minute: number): Plan | null {
   if (e.remind === "off" || e.archived) return null;
   const today = todayStart();
   const now = Date.now();
   let day = nextOccurrenceOf(e, today);
   if (!day) return null;
-  let at = reminderAt(day, e.remind);
+  let at = reminderAt(day, e.remind, hour, minute);
 
-  // 当天的 9 点已经过去时，会重复的条目顺延到下一次发生日，避免刚排好就弹
+  // 当天的提醒时刻已经过去时，会重复的条目顺延到下一次发生日，避免刚排好就弹
   const repeats = e.type === "birthday" || e.repeat !== "none";
   if (at <= now + MIN_LEAD_MS && repeats) {
     const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
     day = nextOccurrenceOf(e, tomorrow);
-    if (day) at = reminderAt(day, e.remind);
+    if (day) at = reminderAt(day, e.remind, hour, minute);
   }
   if (at <= now + MIN_LEAD_MS || at > now + WINDOW_MS || !day) return null;
 
@@ -108,10 +140,16 @@ export async function syncNotifications(): Promise<void> {
   if (running) return;
   running = true;
   try {
-    const [enabled, entries, tracked] = await Promise.all([notifyEnabled(), loadEntries(), loadTracked()]);
+    const [enabled, timeRaw, entries, tracked] = await Promise.all([
+      notifyEnabled(),
+      nt.storage.get(TIME_KEY).catch(() => null),
+      loadEntries(),
+      loadTracked(),
+    ]);
+    const [hour, minute] = parseTime(timeRaw);
     const plans: Plan[] = enabled && canNotify()
       ? entries
-          .map(planFor)
+          .map((e) => planFor(e, hour, minute))
           .filter((p): p is Plan => p !== null)
           .sort((a, b) => a.at - b.at)
           .slice(0, MAX_NOTICES)

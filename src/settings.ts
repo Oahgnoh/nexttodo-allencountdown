@@ -16,12 +16,14 @@ import { formatShortDate, t } from "./i18n";
 import { iconEl, normalizeIcon } from "./icons";
 import { syncContext } from "./env";
 import { cap, el, ntEl } from "./dom";
-import { canNotify, notifyEnabled, saveNotifyEnabled, scheduleNotifySync, syncNotifications } from "./notify";
+import { canNotify, notifyEnabled, notifyTime, saveNotifyEnabled, saveNotifyTime, scheduleNotifySync, syncNotifications } from "./notify";
 
 const app = document.querySelector<HTMLElement>("#app")!;
 
 /** 通知总开关的当前值，启动时从存储读取；网页版不支持时只显示说明。 */
 let notifyOn = false;
+/** 全局提醒时刻（HH:MM），启动时从存储读取。 */
+let notifyTimeValue = "09:00";
 
 let entries: Entry[] = [];
 /** 上次绘制时的数据签名：数据事件重读后内容没变就不重绘，避免整页重建与滚动/焦点跳动。 */
@@ -201,6 +203,25 @@ function notifySection(): HTMLElement {
   });
   row.append(sw);
   card.append(row);
+
+  // 全局提醒时刻：一个时间输入框，改完即时保存并重排所有提醒
+  const timeRow = el("label", "settings-switch-row settings-time-row");
+  timeRow.append(el("span", "settings-switch-main", t("notifyTime")));
+  const timeInput = el("input", "notify-time-input") as HTMLInputElement;
+  timeInput.type = "time";
+  timeInput.value = notifyTimeValue;
+  timeInput.setAttribute("aria-label", t("notifyTime"));
+  timeInput.addEventListener("change", () => {
+    const value = timeInput.value || "09:00";
+    void saveNotifyTime(value)
+      .then(() => {
+        notifyTimeValue = value;
+        return syncNotifications();
+      })
+      .catch((err) => console.warn("[countdown] 保存提醒时间失败", err));
+  });
+  timeRow.append(timeInput);
+  card.append(timeRow);
   section.append(card);
   return section;
 }
@@ -374,7 +395,7 @@ async function reload(): Promise<boolean> {
 }
 
 async function start(attempt = 0) {
-  notifyOn = await notifyEnabled();
+  [notifyOn, notifyTimeValue] = await Promise.all([notifyEnabled(), notifyTime()]);
   const ok = await reload();
   if (!ok && attempt < 2) {
     window.setTimeout(() => void start(attempt + 1), 400);
