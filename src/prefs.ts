@@ -6,10 +6,12 @@ export type Filter = "all" | "anniversary" | "countdown" | "birthday";
 
 const FILTER_KEY = "pref/filter";
 const SHAPE_KEY = "pref/shape";
+const USE_BADGE_KEY = "pref/useBadge";
 export const FILTERS: Filter[] = ["all", "anniversary", "countdown", "birthday"];
 
 let storedFilter: Filter = "all";
 let storedShape: IconShape = "circle";
+let storedUseBadge = true;
 
 function isFilter(v: unknown): v is Filter {
   return typeof v === "string" && (FILTERS as string[]).includes(v);
@@ -17,12 +19,14 @@ function isFilter(v: unknown): v is Filter {
 
 /** 启动时读取；读取失败退回默认值，不阻塞界面。 */
 export async function loadPrefs(): Promise<void> {
-  const [f, s] = await Promise.all([
+  const [f, s, b] = await Promise.all([
     nt.storage.get(FILTER_KEY).catch(() => undefined),
     nt.storage.get(SHAPE_KEY).catch(() => undefined),
+    nt.storage.get(USE_BADGE_KEY).catch(() => undefined),
   ]);
   storedFilter = isFilter(f) ? f : "all";
   storedShape = s === "rounded" ? "rounded" : "circle";
+  storedUseBadge = b !== false;
 }
 
 export function savedFilter(): Filter {
@@ -43,4 +47,15 @@ export function saveShape(shape: IconShape): void {
   if (storedShape === shape) return;
   storedShape = shape;
   void nt.storage.set(SHAPE_KEY, shape).catch(() => {});
+}
+
+/** 是否启用周岁 / 周年徽章：缺省启用，关闭时按旧版文字方式展示。 */
+export function savedUseBadge(): boolean {
+  return storedUseBadge;
+}
+
+export function saveUseBadge(on: boolean): void {
+  if (storedUseBadge === on) return;
+  storedUseBadge = on;
+  void nt.storage.set(USE_BADGE_KEY, on).catch(() => {});
 }

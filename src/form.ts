@@ -23,6 +23,7 @@ import { ENTRY_ICONS, iconEl, normalizeIcon } from "./icons";
 import { cap, el, ntEl } from "./dom";
 import { savedShape, saveShape } from "./prefs";
 import { stampBadge } from "./badge";
+import { savedUseBadge } from "./prefs";
 
 const REPEATS: Repeat[] = ["none", "daily", "weekly", "monthly", "yearly"];
 const ANNIVERSARY_REPEATS: Repeat[] = ["none", "yearly"];
@@ -362,7 +363,7 @@ export function showForm(opts: FormSheetOptions): FormSheet {
   fields.append(dateRow);
 
   // 生日 / 纪念日：卡片与详情页的周年徽章可选金属配色（香槟 / 冷银 / 蜜桃 / 白瓷）
-  if (draft.type === "birthday" || draft.type === "anniversary") {
+  if (savedUseBadge() && (draft.type === "birthday" || draft.type === "anniversary")) {
     const badgeRow = ntEl("nt-row", "field-row badge-row");
     const badgeMain = el("span", "field-main");
     const badgeIcon = el("span", "field-icon");

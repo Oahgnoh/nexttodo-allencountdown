@@ -177,6 +177,8 @@ const DICT: Record<string, Pair> = {
   emptyArchived: ["还没有归档的日子", "Nothing archived yet"],
   // 设置页：归档管理与批量删除
   settingsTitle: ["设置", "Settings"],
+  useBadge: ["使用徽章", "Use badges"],
+  useBadgeSub: ["在置顶卡片和详情页显示周岁 / 周年徽章", "Show age or anniversary badges on pinned cards and details"],
   archiveSectionSub: ["主页长按卡片选择「归档」后会收进这里", "Long-press a card on the main page and choose Archive to keep it here"],
   batchTitle: ["批量删除", "Batch delete"],
   batchSub: ["勾选多个日子后一起删除，删除后 6 秒内可在下方撤销", "Select several dates to delete together; undo below within 6 seconds"],

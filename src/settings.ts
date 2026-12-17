@@ -13,6 +13,7 @@ import {
   todayStart,
 } from "./model";
 import { formatShortDate, t } from "./i18n";
+import { loadPrefs, savedUseBadge, saveUseBadge } from "./prefs";
 import { iconEl, normalizeIcon } from "./icons";
 import { syncContext } from "./env";
 import { cap, el, ntEl } from "./dom";
@@ -172,6 +173,32 @@ function sectionHead(title: string, count?: number): HTMLElement {
   return head;
 }
 
+/** 顶部开关：是否使用周岁 / 周年徽章（关闭后按旧版文字方式显示）。 */
+function badgeSection(): HTMLElement {
+  const section = el("section", "settings-section");
+  const card = el("div", "settings-card");
+  const row = el("div", "settings-switch-row");
+  const main = el("div", "settings-switch-main");
+  main.append(
+    el("span", "settings-row-name", t("useBadge")),
+    el("span", "settings-row-meta", t("useBadgeSub")),
+  );
+  const sw = el("button", "settings-switch");
+  sw.type = "button";
+  sw.setAttribute("role", "switch");
+  sw.setAttribute("aria-checked", String(savedUseBadge()));
+  sw.setAttribute("aria-label", t("useBadge"));
+  sw.addEventListener("click", () => {
+    const next = !savedUseBadge();
+    saveUseBadge(next);
+    sw.setAttribute("aria-checked", String(next));
+  });
+  row.append(main, sw);
+  card.append(row);
+  section.append(card);
+  return section;
+}
+
 function archiveSection(): HTMLElement {
   const section = el("section", "settings-section");
   const archived = entries.filter((e) => e.archived);
@@ -296,6 +323,7 @@ function draw() {
   const scrollY = window.scrollY;
   const page = el("div", "settings-page");
   page.append(el("h1", "settings-title", t("settingsTitle")));
+  page.append(badgeSection());
   page.append(archiveSection());
   page.append(batchSection());
 
@@ -338,6 +366,7 @@ async function reload(): Promise<boolean> {
 }
 
 async function start(attempt = 0) {
+  await loadPrefs();
   const ok = await reload();
   if (!ok && attempt < 2) {
     window.setTimeout(() => void start(attempt + 1), 400);

@@ -28,7 +28,7 @@ import { syncContext } from "./env";
 import { cap, el, ntEl } from "./dom";
 import { type FormSheet, showForm } from "./form";
 import { stampBadge } from "./badge";
-import { FILTERS, type Filter, loadPrefs, savedFilter, saveFilter } from "./prefs";
+import { FILTERS, type Filter, loadPrefs, savedFilter, savedUseBadge, saveFilter } from "./prefs";
 
 const app = document.querySelector<HTMLElement>("#app")!;
 
@@ -432,8 +432,9 @@ function card(entry: Entry, d: Display, today: Date): HTMLElement {
     const nameRow = el("div", "name-row");
     nameRow.append(el("span", "name", entry.name));
     // 置顶生日 / 纪念日：把「N 周岁 / N 周年」做成金属徽章紧跟在名字后面
+    const useBadge = savedUseBadge();
     const badgeYears = entry.type === "birthday" ? age : anniversaryYearsOf(entry, today);
-    if (badgeYears !== null) {
+    if (useBadge && badgeYears !== null) {
       const tone = normalizeBadge(entry.badge);
       const badge = el("span", `age-badge age-badge-${tone}`);
       stampBadge(badge, tone);
@@ -451,9 +452,11 @@ function card(entry: Entry, d: Display, today: Date): HTMLElement {
     // 说明与天数合并到同一行；生日用周岁、重复倒数日用周期与下次日期；
     // 当天且重复的倒数日用括号补充周期（如「就是今天（每周）」），避免「就是今天 · 每周」的拗口语序
     const todayRepeat = entry.type === "countdown" && d.captionKey === "today" && effectiveRepeat(entry) !== "none";
+    // 关闭徽章后恢复旧版文字展示：置顶生日说明行显示「距生日 · N 周岁」
+    const legacyBirthday = !useBadge && entry.type === "birthday" && age !== null ? t("yearsOld", { n: age }) : "";
     const noteText = todayRepeat
       ? t("repeatTodayNote", { repeat: repeatLabel(entry.repeat, entry.type) })
-      : repeatMeta || captionText;
+      : repeatMeta || [captionText, legacyBirthday].filter(Boolean).join(" · ");
     if (noteText) figure.append(el("span", "note" + (todayRepeat ? " note-plain" : ""), noteText));
     right.append(figure);
     item.append(right);
@@ -779,8 +782,9 @@ function detailView(): HTMLElement {
   const typeBadge = el("span", "detail-hero-badge", t(`type${cap(e.type)}`));
   tagRow.append(typeBadge);
   // 生日 / 纪念日：周年徽章放在类型标签右侧，与置顶卡片同一套金属铭牌
+  const useBadge = savedUseBadge();
   const badgeYears = e.type === "birthday" ? age : anniversaryYearsOf(e, today);
-  if (badgeYears !== null) {
+  if (useBadge && badgeYears !== null) {
     const tone = normalizeBadge(e.badge);
     const yearBadge = el("span", `age-badge age-badge-${tone}`);
     stampBadge(yearBadge, tone);
@@ -815,6 +819,8 @@ function detailView(): HTMLElement {
   const extra: string[] = [];
   if (d.captionKey === "years") extra.push(t("years", { n: d.captionArg ?? 0 }));
   if (age !== null) {
+    // 关闭徽章时恢复旧版：周岁以文字显示在补充信息行
+    if (!useBadge) extra.push(t("yearsOld", { n: age }));
     const nextAge = nextAgeOf(e, today);
     if (nextAge !== null && nextAge > age) extra.push(t("turning", { n: nextAge }));
   }
@@ -1212,8 +1218,9 @@ async function runReload(opts: { keepScroll?: boolean }): Promise<boolean> {
   reloadBusy = true;
   let ok = true;
   try {
+    await loadPrefs();
     const next = await loadEntries();
-    const sig = `${dateStr(todayStart())}|${JSON.stringify(next)}`;
+    const sig = `${dateStr(todayStart())}|${savedUseBadge()}|${JSON.stringify(next)}`;
     entries = next;
     if (detail) {
       const found = entries.find((x) => x.id === detail!.id);

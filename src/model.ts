@@ -13,9 +13,9 @@ export type Timing = "up" | "down";
 /** 图标底色形状：circle 圆形（默认），rounded 大圆角方形。 */
 export type IconShape = "circle" | "rounded";
 export const ICON_SHAPES: IconShape[] = ["circle", "rounded"];
-/** 置顶生日卡片周岁徽章的金属配色：香槟金（默认）、冷银、蜜桃玫瑰。 */
-export type BadgeTone = "gold" | "silver" | "peach" | "porcelain";
-export const BADGE_TONES: BadgeTone[] = ["gold", "silver", "peach", "porcelain"];
+/** 卡片与详情页周岁 / 周年徽章的配色：白瓷（默认）、香槟、冷银、蜜桃。 */
+export type BadgeTone = "porcelain" | "gold" | "silver" | "peach";
+export const BADGE_TONES: BadgeTone[] = ["porcelain", "gold", "silver", "peach"];
 
 export interface Entry {
   id: string;
@@ -97,7 +97,7 @@ function normalizeRepeat(r: unknown): Repeat {
   return r === "daily" || r === "weekly" || r === "monthly" || r === "yearly" || r === "none" ? r : "none";
 }
 
-/** 存储格式版本：v5 增加备注 note 与归档 archived；v6 增加置顶生日徽章配色 badge（旧数据缺省为香槟金）。 */
+/** 存储格式版本：v5 增加备注 note 与归档 archived；v6 增加徽章配色 badge（旧数据缺省为白瓷）。 */
 export const ENTRY_SCHEMA = 6;
 
 /** 写出存储时的字段清单集中在这里，避免 saveEntry 与 migrate 各维护一份。 */
@@ -183,9 +183,9 @@ export function normalizeShape(shape: unknown): IconShape {
   return shape === "rounded" ? "rounded" : "circle";
 }
 
-/** 徽章配色兜底：缺失或未知值一律按香槟金（旧数据保持原样）。 */
+/** 徽章配色兜底：缺失或未知值一律按默认的白瓷。 */
 export function normalizeBadge(badge: unknown): BadgeTone {
-  return (BADGE_TONES as unknown[]).includes(badge) ? (badge as BadgeTone) : "gold";
+  return (BADGE_TONES as unknown[]).includes(badge) ? (badge as BadgeTone) : "porcelain";
 }
 
 /** 生日强制按年循环，其余按用户设置。 */
@@ -208,7 +208,7 @@ export function newEntry(type: EntryType, order: number): Entry {
     timing: "up",
     pinned: false,
     archived: false,
-    badge: "gold",
+    badge: "porcelain",
     order,
     createdAt: Date.now(),
   };
