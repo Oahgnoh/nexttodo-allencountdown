@@ -775,17 +775,17 @@ function detailView(): HTMLElement {
   const tagRow = el("div", "detail-hero-tags");
   const typeBadge = el("span", "detail-hero-badge", t(`type${cap(e.type)}`));
   tagRow.append(typeBadge);
+  // 生日：周岁徽章放在类型标签右侧，与置顶卡片同一套金属铭牌
+  if (e.type === "birthday" && age !== null) {
+    const tone = normalizeBadge(e.badge);
+    const ageBadge = el("span", `age-badge age-badge-${tone}`);
+    stampBadge(ageBadge, tone);
+    ageBadge.append(el("b", undefined, String(age)), document.createTextNode(t("ageUnit")));
+    tagRow.append(ageBadge);
+  }
   if (e.archived) tagRow.append(el("span", "detail-hero-badge", t("archived")));
   titleWrap.append(tagRow);
   heroTop.append(titleWrap);
-  // 生日：周岁徽章放在标题行右侧，与置顶卡片同一套金属铭牌
-  if (e.type === "birthday" && age !== null) {
-    const tone = normalizeBadge(e.badge);
-    const ageBadge = el("span", "detail-hero-age age-badge age-badge-" + tone);
-    stampBadge(ageBadge, tone);
-    ageBadge.append(el("b", undefined, String(age)), document.createTextNode(t("ageUnit")));
-    heroTop.append(ageBadge);
-  }
   hero.append(heroTop);
 
   // 标签：倒计时模式显示「距 N 周年」；周年当天同样按倒计时模式弱化标签，由下方补充行说明
