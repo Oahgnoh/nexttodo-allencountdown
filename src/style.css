@@ -1833,3 +1833,55 @@ body.form-open {
 .detail-hero-tags .detail-hero-badge + .detail-hero-badge {
   margin-left: 0;
 }
+
+/* ---------- 宽屏布局：首页两列卡片（置顶卡整行通栏） ----------
+   使用宿主 nt.context.layout 同步到 html[data-layout="wide"]，窄窗口/手机保持单列 */
+@media (min-width: 720px) {
+  html[data-layout="wide"] .page > .tabs,
+  html[data-layout="wide"] .page > .list-host {
+    max-width: 960px;
+  }
+  html[data-layout="wide"] .cards {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 16px;
+    row-gap: 12px;
+    background: transparent;
+    border-radius: 0;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    overflow: visible;
+  }
+  html[data-layout="wide"] .card-item {
+    display: flex;
+    background: var(--nt-group);
+    border-radius: var(--nt-radius);
+    box-shadow: var(--nt-card-edge);
+    -webkit-backdrop-filter: var(--nt-card-backdrop, none);
+    backdrop-filter: var(--nt-card-backdrop, none);
+    overflow: hidden;
+  }
+  html[data-layout="wide"] .card-item .card {
+    flex: 1 1 auto;
+  }
+  html[data-layout="wide"] .card-item .card::before {
+    display: none;
+  }
+  html[data-layout="wide"] .card-item.pinned-item {
+    grid-column: 1 / -1;
+    background: transparent;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    overflow: visible;
+  }
+  html[data-layout="wide"] .group-note {
+    max-width: 928px;
+    margin-inline: auto;
+  }
+  html[data-layout="wide"] .page > .undo-host {
+    max-width: 928px;
+    margin-inline: auto;
+  }
+}

@@ -6,6 +6,7 @@ import {
   dateStr,
   loadEntries,
   normalizeColor,
+  normalizeEntry,
   normalizeShape,
   parseDate,
   removeEntry,
@@ -39,6 +40,25 @@ let selectionSync: (() => void) | null = null;
 
 function runSelectionSync() {
   if (selectionSync) selectionSync();
+}
+
+/** 宿主提示 / 确认：优先用 nt.ui，缺失时降级。 */
+function toast(text: string) {
+  try {
+    const p = nt.ui?.toast?.(text);
+    if (p && typeof p.catch === "function") void p.catch(() => {});
+  } catch {}
+}
+
+async function confirmDialog(text: string): Promise<boolean> {
+  try {
+    if (typeof nt.ui?.confirm === "function") return await nt.ui.confirm(text);
+  } catch {}
+  return window.confirm(text);
+}
+
+function reasonOf(err: unknown): string {
+  return err instanceof Error && err.message ? err.message : String(err);
 }
 
 function typeLabel(e: Entry): string {
@@ -145,6 +165,8 @@ async function unarchive(entry: Entry) {
 
 async function deleteSelected() {
   if (busy || selected.size === 0) return;
+  const ok = await confirmDialog(t("batchDeleteConfirm", { n: selected.size }));
+  if (!ok) return;
   busy = true;
   actionError = "";
   runSelectionSync();
@@ -188,6 +210,115 @@ function badgeSection(): HTMLElement {
   sw.checked = savedUseBadge();
   sw.addEventListener("change", () => saveUseBadge(sw.checked));
   row.append(main, sw);
+  card.append(row);
+  section.append(card);
+  return section;
+}
+
+/** 备份与恢复：导出全部日子为 JSON，或从 JSON 备份导入（接口 1.2 nt.files，旧宿主降级为浏览器下载/选择文件）。 */
+function pickFileFallback(): Promise<File[]> {
+  return new Promise((resolve) => {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = ".json,application/json";
+    input.addEventListener("change", () => resolve(input.files ? [...input.files] : []));
+    input.click();
+  });
+}
+
+function downloadFallback(blob: Blob, name: string) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function exportBackup() {
+  if (busy) return;
+  busy = true;
+  try {
+    const all = await loadEntries();
+    const payload = {
+      app: "nexttodo-countdown",
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      entries: all,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const name = `countdown-backup-${dateStr(todayStart())}.json`;
+    if (typeof nt.files?.save === "function") await nt.files.save(blob, name);
+    else downloadFallback(blob, name);
+    toast(t("exportDone"));
+  } catch (err) {
+    console.warn("[countdown] 导出备份失败", err);
+    toast(t("exportFailed", { reason: reasonOf(err) }));
+  } finally {
+    busy = false;
+  }
+}
+
+async function importBackup() {
+  if (busy) return;
+  busy = true;
+  try {
+    const files =
+      typeof nt.files?.open === "function"
+        ? await nt.files.open({ accept: ".json,application/json" })
+        : await pickFileFallback();
+    if (!files.length) return;
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(await files[0].text());
+    } catch {
+      toast(t("importInvalid"));
+      return;
+    }
+    const list = Array.isArray(parsed)
+      ? parsed
+      : parsed && typeof parsed === "object" && Array.isArray((parsed as { entries?: unknown }).entries)
+        ? (parsed as { entries: unknown[] }).entries
+        : null;
+    if (!list) {
+      toast(t("importInvalid"));
+      return;
+    }
+    const incoming = list.map((raw) => normalizeEntry(raw)).filter((e): e is Entry => e !== null);
+    if (!incoming.length) {
+      toast(t("importInvalid"));
+      return;
+    }
+    const ok = await confirmDialog(t("importConfirm", { n: incoming.length }));
+    if (!ok) return;
+    const results = await Promise.allSettled(incoming.map((e) => saveEntry(e)));
+    const failed = results.filter((r) => r.status === "rejected").length;
+    await reload();
+    if (failed) toast(t("importFailed", { reason: `${failed}` }));
+    else toast(t("importDone", { n: incoming.length }));
+  } catch (err) {
+    console.warn("[countdown] 导入备份失败", err);
+    toast(t("importFailed", { reason: reasonOf(err) }));
+  } finally {
+    busy = false;
+  }
+}
+
+function backupSection(): HTMLElement {
+  const section = el("section", "settings-section");
+  section.append(sectionHead(t("backupTitle")));
+  section.append(el("p", "settings-sub", t("backupSub")));
+  const card = el("div", "settings-card");
+  const row = el("div", "settings-backup-row");
+  const exportBtn = ntEl("nt-button", "settings-backup-btn");
+  exportBtn.setAttribute("variant", "tonal");
+  exportBtn.textContent = t("exportBackup");
+  exportBtn.addEventListener("click", () => void exportBackup());
+  const importBtn = ntEl("nt-button", "settings-backup-btn");
+  importBtn.setAttribute("variant", "text");
+  importBtn.textContent = t("importBackup");
+  importBtn.addEventListener("click", () => void importBackup());
+  row.append(exportBtn, importBtn);
   card.append(row);
   section.append(card);
   return section;
@@ -318,6 +449,7 @@ function draw() {
   const page = el("div", "settings-page");
   page.append(el("h1", "settings-title", t("settingsTitle")));
   page.append(badgeSection());
+  page.append(backupSection());
   page.append(archiveSection());
   page.append(batchSection());
 

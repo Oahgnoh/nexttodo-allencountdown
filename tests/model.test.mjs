@@ -226,6 +226,12 @@ export default async function runModelTests(m) {
   eq(m.normalizeBadge("porcelain"), "porcelain", "白瓷徽章可保留");
   eq([m.normalizeBadge(undefined), m.normalizeBadge("peach"), m.normalizeBadge("x")], ["porcelain", "peach", "porcelain"], "normalizeBadge 兜底规则");
   eq(m.newEntry("birthday", 1).badge, "porcelain", "新建默认白瓷徽章");
+  {
+    const n = m.normalizeEntry({ id: "imp", type: "anniversary", icon: "heart", name: "导入", date: "2020-05-01", repeat: "yearly", badge: "nope" });
+    eq([n?.badge, n?.repeat, n?.timing], ["porcelain", "yearly", "up"], "导入条目校验并补默认值");
+    eq(m.normalizeEntry({ id: "x", name: "缺类型", date: "2020-01-01" }), null, "导入无效条目返回 null");
+    eq(m.normalizeEntry(null), null, "导入非对象返回 null");
+  }
 
   // saveEntry 对宿主瞬时写入失败的幂等重试
   const restoreSleep = m.__setWriteSleep(async () => {});

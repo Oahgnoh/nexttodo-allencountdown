@@ -63,6 +63,11 @@ export async function loadEntries(): Promise<Entry[]> {
   return entries;
 }
 
+/** 把外部数据（备份导入）校验并迁移为当前格式；不符合条目结构时返回 null。 */
+export function normalizeEntry(raw: unknown): Entry | null {
+  return isEntry(raw) ? migrate(raw) : null;
+}
+
 function migrate(e: Entry): Entry {
   const today = todayStart();
   // 重复只对倒数日有意义：生日固定每年；纪念日只有「每年（周年）」与非重复两档。

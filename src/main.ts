@@ -68,16 +68,56 @@ const UNDO_MS = 6000;
 /** 浮层对应的浏览器历史记录栈，让手机返回手势逐层关闭浮层而不是退出插件。 */
 const HISTORY_KEY = "countdownOverlay";
 const overlayTokens: string[] = [];
+/** 注册给宿主 nt.ui.onBack 的释放函数（接口 1.2）；返回的撤销函数用于界面主动关闭时退掉这一层。 */
+const backReleases = new Map<string, () => void>();
 let detailToken: string | null = null;
 let overlaySeq = 0;
 let droppingHistory = false;
 
+/** 宿主界面提示 / 确认：优先用 nt.ui，旧宿主或测试环境优雅降级。 */
+function toast(text: string) {
+  try {
+    const p = nt.ui?.toast?.(text);
+    if (p && typeof p.catch === "function") void p.catch(() => {});
+  } catch {}
+}
+
+async function confirmDialog(text: string): Promise<boolean> {
+  try {
+    if (typeof nt.ui?.confirm === "function") return await nt.ui.confirm(text);
+  } catch {}
+  return window.confirm(text);
+}
+
+/** 返回手势 / 返回键的统一出口：宿主 nt.ui.onBack 与旧版 history 回退共用。 */
+function handleOverlayBack() {
+  const top = overlayTokens.pop();
+  if (!top) return;
+  backReleases.delete(top);
+  if (closeActions) closeActions();
+  else if (formSheet) formSheet.close();
+  else if (detail) {
+    detailToken = null;
+    closeDetailInternal();
+  }
+}
+
 /**
- * 打开详情、菜单或表单时压入一条历史记录。沙箱 iframe 的 origin 为 null，
- * 不能带 URL（会抛 SecurityError），不带 URL 的 pushState 在 NextTodo 中可用。
+ * 打开详情、菜单或表单时压入一层返回栈。接口 1.2 起交给宿主 nt.ui.onBack 接管，
+ * 手机系统返回键/手势由宿主召回；旧宿主退回 history.pushState（沙箱 origin 为 null，不能带 URL）。
  */
-function pushOverlayEntry(): string | null {
+function pushOverlayEntry(title?: string): string | null {
   const token = `overlay-${++overlaySeq}`;
+  if (typeof nt.ui?.onBack === "function") {
+    try {
+      const release = nt.ui.onBack(() => handleOverlayBack(), title ? { title } : undefined);
+      backReleases.set(token, release);
+      overlayTokens.push(token);
+      return token;
+    } catch {
+      // 宿主不支持或已超过层数上限时退回 history 方案
+    }
+  }
   try {
     history.pushState({ [HISTORY_KEY]: token }, "");
     overlayTokens.push(token);
@@ -87,12 +127,20 @@ function pushOverlayEntry(): string | null {
   }
 }
 
-/** 由界面主动关闭某一层浮层时，把对应历史记录退掉；已被返回手势关闭的层不会重复 back。 */
+/** 由界面主动关闭某一层浮层时，退掉对应的返回层；已被返回手势关闭的层不会重复处理。 */
 function dropOverlayEntry(token: string | null) {
   if (!token) return;
   const idx = overlayTokens.lastIndexOf(token);
   if (idx < 0) return;
   overlayTokens.splice(idx, 1);
+  const release = backReleases.get(token);
+  if (release) {
+    backReleases.delete(token);
+    try {
+      release();
+    } catch {}
+    return;
+  }
   const state = history.state as Record<string, unknown> | null;
   // 当前历史条目已不是这一层（宿主导航或已被返回），不要再 back，避免误退出插件
   if (!state || state[HISTORY_KEY] !== token) return;
@@ -273,6 +321,7 @@ function showUndo(entry: Entry) {
       await saveEntry(entry);
       ensureVisibleFilter(entry);
       await reload({ keepScroll: true });
+      toast(t("restored"));
       focusById(entry.id, true);
     },
   });
@@ -290,6 +339,7 @@ function showArchiveUndo(entry: Entry) {
       await saveEntry(restored);
       ensureVisibleFilter(restored);
       await reload({ keepScroll: true });
+      toast(t("restored"));
       focusById(entry.id, true);
     },
   });
@@ -530,6 +580,9 @@ function card(entry: Entry, d: Display, today: Date): HTMLElement {
       timer = 0;
       longPressed = true;
       longPressAt = Date.now();
+      try {
+        void nt.device?.vibrate?.(10)?.catch?.(() => {});
+      } catch {}
       // 保持按下态直到菜单交互结束，避免菜单弹出瞬间背景闪变；菜单在按下的位置附近展开
       void showActions(item, entry, anchorAtPoint(startX, startY));
     }, 500);
@@ -658,15 +711,8 @@ window.addEventListener("popstate", () => {
     droppingHistory = false;
     return;
   }
-  const top = overlayTokens.pop();
-  if (!top) return;
-  // 返回手势从最上层开始逐层关闭：菜单 → 表单 → 详情
-  if (closeActions) closeActions();
-  else if (formSheet) formSheet.close();
-  else if (detail) {
-    detailToken = null;
-    closeDetailInternal();
-  }
+  // 旧宿主的下层回退：与宿主 onBack 走同一个逐层关闭入口（菜单 → 表单 → 详情）
+  handleOverlayBack();
 });
 
 function focusById(id: string | null, reveal = false, quiet = false) {
@@ -701,7 +747,7 @@ function openDetail(entry: Entry) {
   detail = { ...entry };
   detailEnter = true;
   restoreFocusId = entry.id;
-  detailToken = pushOverlayEntry();
+  detailToken = pushOverlayEntry(entry.name);
   // 详情从页面顶部开始阅读；关闭时再由 listScroll 恢复列表位置
   void draw();
   app.querySelector<HTMLElement>(".detail-overlay")?.focus({ preventScroll: true });
@@ -1089,6 +1135,7 @@ async function showActions(at: Element, entry: Entry, anchor?: MenuAnchor, opts:
       const next: Entry = { ...current, pinned: value === "pin" };
       await saveEntry(next);
       await reload({ keepScroll: true });
+      toast(value === "pin" ? t("pinned") : t("unpinned"));
       // 详情页重绘后焦点会落回 body：还回详情浮层，保持键盘/读屏不中断
       if (detail?.id === entry.id) {
         app.querySelector<HTMLElement>(".detail-overlay")?.focus({ preventScroll: true });
@@ -1116,6 +1163,8 @@ async function showActions(at: Element, entry: Entry, anchor?: MenuAnchor, opts:
         await reload({ keepScroll: true });
       }
     } else if (value === "delete") {
+      const ok = await confirmDialog(t("deleteConfirm", { name: entry.name }));
+      if (!ok) return;
       await removeEntry(entry.id);
       // 同步内存并重绘，避免关闭详情时用旧数据闪出刚删除的卡片；reload 仅作存储兜底
       entries = entries.filter((e) => e.id !== entry.id);
@@ -1150,7 +1199,7 @@ function openForm(
   // 从详情进入编辑时保留详情的滚动与背后画面，保存或取消后回到详情
   if (!detail) listScroll = listScrollTop();
   const isNew = !entry;
-  const token = adoptToken ?? pushOverlayEntry();
+  const token = adoptToken ?? pushOverlayEntry(entry ? t("edit") : t("add"));
   app.inert = true;
   formSheet = showForm({
     entry,
@@ -1160,6 +1209,7 @@ function openForm(
     onClose(result) {
       formSheet = null;
       app.inert = false;
+      if (result?.saved) toast(t("savedToast"));
       dropOverlayEntry(token);
       const reopen = (draft: Entry) => openForm(entry, presetType, null, draft);
       // 表单打开期间宿主广播过数据变化：保存分支的 reload 会读到最新数据，取消分支补一次同步

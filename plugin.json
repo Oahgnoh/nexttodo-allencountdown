@@ -10,8 +10,8 @@
   "author": {
     "name": "Oahgnoh"
   },
-  "version": "1.35.22",
-  "api": "1.0",
+  "version": "1.36.0",
+  "api": "1.2",
   "categories": [
     "view",
     "tool"
