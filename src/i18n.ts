@@ -111,7 +111,7 @@ const DICT: Record<string, Pair> = {
   nextOccurrence: ["下一次", "Next"],
   nextBirthday: ["下次生日", "Next birthday"],
   birthDate: ["出生日期", "Birth date"],
-  nextAnniversary: ["第 {n} 周年纪念日", "To year {n}"],
+  nextAnniversary: ["距 {n} 周年纪念日", "To year {n}"],
   toYears: ["距第 {n} 周年", "To year {n}"],
   timing: ["计时方式", "Timing"],
   timingUp: ["正计时", "Count up"],

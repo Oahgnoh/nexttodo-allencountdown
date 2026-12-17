@@ -831,7 +831,7 @@ function detailView(): HTMLElement {
         const next = nextAnniversaryOf(e, today);
         if (next && next.years > 0) {
           meta.append(
-            metaRow("hourglass", t("nextAnniversary", { n: next.years }), formatFormDate(next.date), remainText(next.days)),
+            metaRow("hourglass", t("nextAnniversary", { n: next.years }), remainText(next.days)),
           );
         }
       }
