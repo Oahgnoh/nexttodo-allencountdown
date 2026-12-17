@@ -13,6 +13,7 @@ import {
   loadEntries,
   nextAgeOf,
   nextAnniversaryOf,
+  normalizeBadge,
   normalizeColor,
   normalizeShape,
   parseDate,
@@ -25,6 +26,7 @@ import { iconEl, normalizeIcon } from "./icons";
 import { syncContext } from "./env";
 import { cap, el, ntEl } from "./dom";
 import { type FormSheet, showForm } from "./form";
+import { stampBadge } from "./badge";
 import { FILTERS, type Filter, loadPrefs, savedFilter, saveFilter } from "./prefs";
 
 const app = document.querySelector<HTMLElement>("#app")!;
@@ -426,7 +428,17 @@ function card(entry: Entry, d: Display, today: Date): HTMLElement {
     item.append(el("div", "card-date", dateText));
 
     const right = el("div", "right");
-    right.append(el("div", "name", entry.name));
+    const nameRow = el("div", "name-row");
+    nameRow.append(el("span", "name", entry.name));
+    // 置顶生日：把「N 周岁」做成金属徽章紧跟在名字后面，说明行只保留「距生日」
+    if (entry.type === "birthday" && age !== null) {
+      const tone = normalizeBadge(entry.badge);
+      const badge = el("span", `age-badge age-badge-${tone}`);
+      stampBadge(badge, tone);
+      badge.append(el("b", undefined, String(age)), document.createTextNode(t("ageUnit")));
+      nameRow.append(badge);
+    }
+    right.append(nameRow);
     const figure = el("div", "figure");
     if (d.number) {
       figure.append(el("span", "num", d.number), el("span", "unit", dayUnit(d.number)));
@@ -436,12 +448,9 @@ function card(entry: Entry, d: Display, today: Date): HTMLElement {
     // 说明与天数合并到同一行；生日用周岁、重复倒数日用周期与下次日期；
     // 当天且重复的倒数日用括号补充周期（如「就是今天（每周）」），避免「就是今天 · 每周」的拗口语序
     const todayRepeat = entry.type === "countdown" && d.captionKey === "today" && effectiveRepeat(entry) !== "none";
-    const noteText =
-      entry.type === "birthday"
-        ? [captionText, metaText].filter(Boolean).join(" · ")
-        : todayRepeat
-          ? t("repeatTodayNote", { repeat: repeatLabel(entry.repeat, entry.type) })
-          : repeatMeta || captionText;
+    const noteText = todayRepeat
+      ? t("repeatTodayNote", { repeat: repeatLabel(entry.repeat, entry.type) })
+      : repeatMeta || captionText;
     if (noteText) figure.append(el("span", "note" + (todayRepeat ? " note-plain" : ""), noteText));
     right.append(figure);
     item.append(right);

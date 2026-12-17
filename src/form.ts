@@ -1,4 +1,5 @@
 import {
+  BADGE_TONES,
   ENTRY_COLORS,
   ICON_SHAPES,
   type Entry,
@@ -10,6 +11,7 @@ import {
   defaultIcon,
   isValidDate,
   newEntry,
+  normalizeBadge,
   normalizeColor,
   normalizeShape,
   parseDate,
@@ -20,6 +22,7 @@ import { formatFormDate, iconLabel, previewText, repeatLabel, t } from "./i18n";
 import { ENTRY_ICONS, iconEl, normalizeIcon } from "./icons";
 import { cap, el, ntEl } from "./dom";
 import { savedShape, saveShape } from "./prefs";
+import { stampBadge } from "./badge";
 
 const REPEATS: Repeat[] = ["none", "daily", "weekly", "monthly", "yearly"];
 const ANNIVERSARY_REPEATS: Repeat[] = ["none", "yearly"];
@@ -80,7 +83,7 @@ function onEnter(node: HTMLElement, fn: () => void) {
  */
 /** 表单可编辑字段的快照：用于判断用户是否改过内容，避免误关时静默丢失。 */
 function fieldKey(e: Entry): string {
-  return JSON.stringify([e.name, e.note, e.date, e.type, e.repeat, e.timing, e.icon, e.color, e.shape]);
+  return JSON.stringify([e.name, e.note, e.date, e.type, e.repeat, e.timing, e.icon, e.color, e.shape, e.badge]);
 }
 
 export function showForm(opts: FormSheetOptions): FormSheet {
@@ -93,6 +96,7 @@ export function showForm(opts: FormSheetOptions): FormSheet {
   draft.icon = normalizeIcon(draft.icon || "", defaultIcon(draft.type));
   draft.color = normalizeColor(draft.color, draft.type);
   draft.shape = isNew ? savedShape() : normalizeShape(draft.shape);
+  draft.badge = normalizeBadge(draft.badge);
   const title = t(isNew ? `create${cap(draft.type)}` : `edit${cap(draft.type)}`);
 
   let busy = false;
@@ -356,6 +360,43 @@ export function showForm(opts: FormSheetOptions): FormSheet {
   const dateValue = dateField.val;
   dateRow.setAttribute("aria-haspopup", "dialog");
   fields.append(dateRow);
+
+  // 生日：置顶卡片上的周岁徽章可选金属配色（香槟金 / 冷银 / 蜜桃玫瑰）
+  if (draft.type === "birthday") {
+    const badgeRow = ntEl("nt-row", "field-row badge-row");
+    const badgeMain = el("span", "field-main");
+    const badgeIcon = el("span", "field-icon");
+    badgeIcon.append(iconEl("award", 20));
+    badgeMain.append(badgeIcon, el("span", "field-label", t("badge")));
+    const badgeChoices = el("span", "badge-choices");
+    badgeChoices.slot = "end";
+    const badgeButtons: HTMLButtonElement[] = [];
+    for (const tone of BADGE_TONES) {
+      const b = el("button", `badge-choice age-badge age-badge-${tone}`);
+      stampBadge(b, tone);
+      b.type = "button";
+      b.dataset.tone = tone;
+      b.setAttribute("aria-label", t(`badge${cap(tone)}`));
+      b.title = t(`badge${cap(tone)}`);
+      b.textContent = t(`badge${cap(tone)}`);
+      b.addEventListener("click", () => {
+        draft.badge = tone;
+        syncBadge();
+      });
+      badgeButtons.push(b);
+      badgeChoices.append(b);
+    }
+    const syncBadge = () => {
+      for (const b of badgeButtons) {
+        const on = b.dataset.tone === draft.badge;
+        b.classList.toggle("selected", on);
+        b.setAttribute("aria-pressed", String(on));
+      }
+    };
+    syncBadge();
+    badgeRow.append(badgeMain, badgeChoices);
+    fields.append(badgeRow);
+  }
 
   let dateBusy = false;
   dateRow.addEventListener("click", async () => {

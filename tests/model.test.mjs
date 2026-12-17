@@ -174,6 +174,8 @@ export default async function runModelTests(m) {
     "保存带 schema 版本与全部字段（含备注、归档、配色与形状）",
   );
 
+  eq(saved.badge, "gold", "未指定徽章配色时按默认香槟金写出");
+
   storage.clear();
   storage.set("entry/old", { id: "old", type: "birthday", icon: "🎂", name: "旧生日", date: "2000-02-29", repeat: "none", remind: 5 });
   const loaded = await m.loadEntries();
@@ -208,6 +210,13 @@ export default async function runModelTests(m) {
   storage.set("entry/badnote", { id: "badnote", type: "birthday", icon: "gift", name: "坏备注", date: "2000-01-01", note: 123, archived: "yes" });
   const badnote = (await m.loadEntries()).find((x) => x.id === "badnote");
   eq([badnote.note, badnote.archived], ["", false], "非法备注与归档值回退为空与未归档");
+  storage.set("entry/badgep", { id: "badgep", type: "birthday", icon: "gift", name: "徽章", date: "2000-01-01", badge: "silver" });
+  eq((await m.loadEntries()).find((x) => x.id === "badgep").badge, "silver", "徽章配色 silver 保存后保留");
+  storage.set("entry/badbadge", { id: "badbadge", type: "birthday", icon: "gift", name: "坏徽章", date: "2000-01-01", badge: "golden" });
+  eq((await m.loadEntries()).find((x) => x.id === "badbadge").badge, "gold", "未知徽章配色回退香槟金");
+  eq(m.BADGE_TONES.join(","), "gold,silver,peach", "徽章可选三色");
+  eq([m.normalizeBadge(undefined), m.normalizeBadge("peach"), m.normalizeBadge("x")], ["gold", "peach", "gold"], "normalizeBadge 兜底规则");
+  eq(m.newEntry("birthday", 1).badge, "gold", "新建默认香槟金徽章");
 
   // saveEntry 对宿主瞬时写入失败的幂等重试
   const restoreSleep = m.__setWriteSleep(async () => {});

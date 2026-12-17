@@ -13,6 +13,9 @@ export type Timing = "up" | "down";
 /** 图标底色形状：circle 圆形（默认），rounded 大圆角方形。 */
 export type IconShape = "circle" | "rounded";
 export const ICON_SHAPES: IconShape[] = ["circle", "rounded"];
+/** 置顶生日卡片周岁徽章的金属配色：香槟金（默认）、冷银、蜜桃玫瑰。 */
+export type BadgeTone = "gold" | "silver" | "peach";
+export const BADGE_TONES: BadgeTone[] = ["gold", "silver", "peach"];
 
 export interface Entry {
   id: string;
@@ -27,6 +30,7 @@ export interface Entry {
   timing: Timing;
   pinned: boolean;
   archived: boolean;
+  badge: BadgeTone;
   order: number;
   createdAt: number;
 }
@@ -83,6 +87,7 @@ function migrate(e: Entry): Entry {
     timing: e.type === "anniversary" && repeat === "yearly" && e.timing === "down" ? "down" : "up",
     pinned: e.pinned === true,
     archived: e.archived === true,
+    badge: normalizeBadge(e.badge),
     order: typeof e.order === "number" ? e.order : 0,
     createdAt: typeof e.createdAt === "number" ? e.createdAt : Date.now(),
   };
@@ -92,8 +97,8 @@ function normalizeRepeat(r: unknown): Repeat {
   return r === "daily" || r === "weekly" || r === "monthly" || r === "yearly" || r === "none" ? r : "none";
 }
 
-/** 存储格式版本：v5 增加备注 note 与归档 archived（旧数据缺省为空 / 未归档）。 */
-export const ENTRY_SCHEMA = 5;
+/** 存储格式版本：v5 增加备注 note 与归档 archived；v6 增加置顶生日徽章配色 badge（旧数据缺省为香槟金）。 */
+export const ENTRY_SCHEMA = 6;
 
 /** 写出存储时的字段清单集中在这里，避免 saveEntry 与 migrate 各维护一份。 */
 function toStored(e: Entry) {
@@ -111,6 +116,7 @@ function toStored(e: Entry) {
     timing: e.timing,
     pinned: e.pinned,
     archived: e.archived,
+    badge: normalizeBadge(e.badge),
     order: e.order,
     createdAt: e.createdAt,
   };
@@ -177,6 +183,11 @@ export function normalizeShape(shape: unknown): IconShape {
   return shape === "rounded" ? "rounded" : "circle";
 }
 
+/** 徽章配色兜底：缺失或未知值一律按香槟金（旧数据保持原样）。 */
+export function normalizeBadge(badge: unknown): BadgeTone {
+  return (BADGE_TONES as unknown[]).includes(badge) ? (badge as BadgeTone) : "gold";
+}
+
 /** 生日强制按年循环，其余按用户设置。 */
 export function effectiveRepeat(e: Entry): Repeat {
   return e.type === "birthday" ? "yearly" : e.repeat;
@@ -197,6 +208,7 @@ export function newEntry(type: EntryType, order: number): Entry {
     timing: "up",
     pinned: false,
     archived: false,
+    badge: "gold",
     order,
     createdAt: Date.now(),
   };
