@@ -25,7 +25,7 @@ const DICT: Record<string, Pair> = {
   labelElapsed: ["已过", "ago"],
   labelNotYet: ["距起始日", "upcoming"],
   today: ["就是今天", "Today"],
-  years: ["第 {n} 周年", "Year {n}"],
+  years: ["已满 {n} 周年", "Year {n}"],
   yearsOld: ["{n} 周岁", "Age {n}"],
   add: ["新建", "New"],
   edit: ["编辑", "Edit"],

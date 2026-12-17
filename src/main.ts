@@ -437,8 +437,8 @@ function card(entry: Entry, d: Display, today: Date): HTMLElement {
     // 当天且重复的倒数日用括号补充周期（如「就是今天（每周）」），避免「就是今天 · 每周」的拗口语序
     const todayRepeat = entry.type === "countdown" && d.captionKey === "today" && effectiveRepeat(entry) !== "none";
     const noteText =
-      entry.type === "birthday" && metaText
-        ? metaText
+      entry.type === "birthday"
+        ? [captionText, metaText].filter(Boolean).join(" · ")
         : todayRepeat
           ? t("repeatTodayNote", { repeat: repeatLabel(entry.repeat, entry.type) })
           : repeatMeta || captionText;
