@@ -1007,13 +1007,14 @@ function anchorFromRect(rect: DOMRect, align: "start" | "end"): MenuAnchor {
  * 宿主的 nt.ui.choose 只能显示统一样式的文字项，无法把「删除」标成错误色，
  * 所以这里自己做菜单，其余样式（底色、圆角、投影、按压层）仍跟随主题变量。
  */
-function openActionMenu(at: Element, options: ActionOption[], anchor?: MenuAnchor): Promise<MenuResult> {
+function openActionMenu(at: Element, options: ActionOption[], anchor?: MenuAnchor, title?: string): Promise<MenuResult> {
   return new Promise((resolve) => {
     if (closeActions) {
       resolve({ value: null, token: null });
       return;
     }
-    const token = pushOverlayEntry();
+    // 菜单层沿用条目名称作为宿主顶栏标题，避免打开菜单时顶部标题跳变
+    const token = pushOverlayEntry(title);
     let closed = false;
 
     const overlay = el("div", "action-overlay");
@@ -1126,7 +1127,7 @@ async function showActions(at: Element, entry: Entry, anchor?: MenuAnchor, opts:
   options.push({ value: "archive", label: t("archive") });
   options.push({ value: "delete", label: t("delete"), danger: true });
   try {
-    const res = await openActionMenu(at, options, anchor);
+    const res = await openActionMenu(at, options, anchor, entry.name);
     const value = res.value;
     if (!value) return;
     const current = entries.find((x) => x.id === entry.id);

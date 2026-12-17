@@ -111,15 +111,14 @@
 .settings-action-row {
   width: 100%;
   min-height: 62px;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
   cursor: pointer;
-  -webkit-appearance: none;
-  appearance: none;
+  -webkit-tap-highlight-color: transparent;
   transition: background 0.15s;
+}
+
+.settings-action-row:focus-visible {
+  outline: 2px solid var(--nt-primary);
+  outline-offset: -2px;
 }
 
 .settings-action-row:active {
@@ -439,12 +438,12 @@
     gap: 10px;
     padding: 10px 12px;
   }
-  /* 窄屏英文归档行：取消归档按钮换到下一行并右对齐，名称不再被挤压 */
-  .settings-row {
+  /* 窄屏英文归档行：取消归档按钮换到下一行并右对齐，名称不再被挤压（备份行保持单行） */
+  .settings-row:not(.settings-action-row) {
     flex-wrap: wrap;
     row-gap: 4px;
   }
-  .settings-row .settings-row-main {
+  .settings-row:not(.settings-action-row) .settings-row-main {
     flex: 1 1 calc(100% - 54px);
   }
   .settings-row .restore-btn {

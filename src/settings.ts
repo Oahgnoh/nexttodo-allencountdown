@@ -310,9 +310,17 @@ function backupSection(): HTMLElement {
   section.append(el("p", "settings-sub", t("backupSub")));
   const card = el("div", "settings-card");
   const item = (iconName: string, label: string, run: () => void) => {
-    const row = el("button", "settings-row settings-action-row");
-    row.type = "button";
+    // 用可交互的行容器而非原生 button，避免宿主对 button 的全局样式在移动端打乱排版
+    const row = el("div", "settings-row settings-action-row");
+    row.setAttribute("role", "button");
+    row.setAttribute("tabindex", "0");
     row.addEventListener("click", run);
+    row.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter" || ev.key === " ") {
+        ev.preventDefault();
+        run();
+      }
+    });
     const icon = el("span", "settings-action-icon");
     icon.setAttribute("aria-hidden", "true");
     icon.append(iconEl(iconName, 20));
