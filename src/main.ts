@@ -821,11 +821,19 @@ function detailView(): HTMLElement {
     meta.append(metaRow("calendar", t("startDate"), formatFormDate(parseDate(e.date))));
     // 只有每年重复的纪念日才计算下一次周年；起始日还没到时与起始日相同，不再重复列一行
     if (effectiveRepeat(e) === "yearly") {
-      const next = nextAnniversaryOf(e, today);
-      if (next && next.years > 0) {
-        meta.append(
-          metaRow("hourglass", t("nextAnniversary", { n: next.years }), formatFormDate(next.date), remainText(next.days)),
-        );
+      if (e.timing === "down") {
+        // 倒计时模式的主视觉已经展示距下一次周年，这里改为展示累计天数
+        const accumulated = diffDays(parseDate(e.date), today);
+        if (accumulated >= 0) {
+          meta.append(metaRow("hourglass", t("labelAccumulated"), `${accumulated} ${dayUnit(accumulated)}`));
+        }
+      } else {
+        const next = nextAnniversaryOf(e, today);
+        if (next && next.years > 0) {
+          meta.append(
+            metaRow("hourglass", t("nextAnniversary", { n: next.years }), formatFormDate(next.date), remainText(next.days)),
+          );
+        }
       }
     }
     meta.append(metaRow("refresh-cw", t("repeat"), repeatLabel(e.repeat, e.type)));
