@@ -131,7 +131,7 @@ export default async function runModelTests(m) {
   eq(cd("2024-01-01", "2027-01-01"), `|years|3|${baseAnnDay.sortValue}`, "倒计时周年当天=第3周年且无数字");
   eq(cd("2027-06-01", "2026-12-16"), "167|notYet||167", "倒计时起始日未到沿用未到剩余天数");
   eq(cd("2024-02-29", "2025-02-27"), "1|toYears|1|" + m.displayOf(ann("2024-02-29"), D("2025-02-27")).sortValue, "倒计时闰日起始2/29在非闰年按2/28");
-  eq(m.cardDisplayOf(mk("birthday", "1990-03-15", "yearly", "down"), T(2024, 3, 20)).captionKey, "remaining", "非纪念日忽略倒计时标记");
+  eq(m.cardDisplayOf(mk("birthday", "1990-03-15", "yearly", "down"), T(2024, 3, 20)).captionKey, "toBirthday", "非纪念日忽略倒计时标记");
   eq(m.displayOf(ann("2024-01-01", "down"), D("2026-12-16")).captionKey, "years", "倒计时不影响详情使用的正计时数据");
   eq(m.cardDisplayOf(mk("anniversary", "2024-01-01", "none", "down"), T(2026, 12, 16)).captionKey, "accumulated", "不重复纪念日忽略倒计时标记");
   eq(m.cardDisplayOf(mk("anniversary", "2024-01-01", "none", "down"), T(2026, 12, 16)).number, m.displayOf(mk("anniversary", "2024-01-01", "none", "up"), T(2026, 12, 16)).number, "不重复纪念日倒计时与正计时展示一致");

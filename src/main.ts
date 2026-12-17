@@ -773,8 +773,7 @@ function detailView(): HTMLElement {
   if (d.captionKey === "toYears") heroLabel = t("toYears", { n: d.captionArg ?? 0 });
   else if (d.captionKey === "years") {
     heroLabel = e.type === "anniversary" && e.timing === "down" ? "" : t("labelAccumulated");
-  } else if (d.captionKey === "today") heroLabel = "";
-  else if (d.captionKey === "notYet") heroLabel = t("labelRemaining");
+  }   else if (d.captionKey === "today") heroLabel = "";
   else heroLabel = t(`label${cap(d.captionKey)}`);
   const fig = el("div", "detail-hero-fig");
   if (heroLabel) fig.append(el("div", "detail-hero-label", heroLabel));

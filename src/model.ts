@@ -293,7 +293,7 @@ function fullYears(base: Date, today: Date): number {
 
 export interface Display {
   number: string;
-  captionKey: "accumulated" | "remaining" | "elapsed" | "today" | "notYet" | "years" | "toYears";
+  captionKey: "accumulated" | "remaining" | "toBirthday" | "elapsed" | "today" | "notYet" | "years" | "toYears";
   captionArg?: number;
   target: Date;
   sortValue: number;
@@ -340,7 +340,7 @@ export function displayOf(e: Entry, today: Date): Display {
   if (remaining === 0) {
     return { number: "", captionKey: "today", target, sortValue: 0 };
   }
-  return { number: String(remaining), captionKey: "remaining", target, sortValue: remaining };
+  return { number: String(remaining), captionKey: e.type === "birthday" ? "toBirthday" : "remaining", target, sortValue: remaining };
 }
 
 /**

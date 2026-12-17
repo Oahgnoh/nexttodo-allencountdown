@@ -20,9 +20,10 @@ const DICT: Record<string, Pair> = {
   tabBirthdayShort: ["生日", "Bday"],
   // 卡片副标签：只说明语义，不再重复大数字
   labelAccumulated: ["累计", "so far"],
-  labelRemaining: ["剩余", "left"],
+  labelRemaining: ["距目标日", "left"],
+  labelToBirthday: ["距生日", "left"],
   labelElapsed: ["已过", "ago"],
-  labelNotYet: ["未到", "upcoming"],
+  labelNotYet: ["距起始日", "upcoming"],
   today: ["就是今天", "Today"],
   years: ["第 {n} 周年", "Year {n}"],
   yearsOld: ["{n} 周岁", "Age {n}"],
