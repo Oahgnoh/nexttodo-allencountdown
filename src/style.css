@@ -1816,3 +1816,20 @@ body.form-open {
     opacity: 1;
   }
 }
+
+/* 详情页标题下的标签排：周岁徽章在左、类型标签在右 */
+.detail-hero-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.detail-hero-tags .detail-hero-badge {
+  margin-top: 0;
+}
+
+.detail-hero-tags .detail-hero-badge + .detail-hero-badge {
+  margin-left: 0;
+}

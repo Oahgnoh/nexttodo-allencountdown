@@ -771,9 +771,20 @@ function detailView(): HTMLElement {
 
   const titleWrap = el("div", "detail-hero-title");
   titleWrap.append(el("h1", "detail-hero-name", e.name));
+  const age = ageOf(e, today);
+  const tagRow = el("div", "detail-hero-tags");
+  // 生日：周岁徽章放在名称下方、类型标签左侧，与置顶卡片同一套金属铭牌
+  if (e.type === "birthday" && age !== null) {
+    const tone = normalizeBadge(e.badge);
+    const ageBadge = el("span", `age-badge age-badge-${tone}`);
+    stampBadge(ageBadge, tone);
+    ageBadge.append(el("b", undefined, String(age)), document.createTextNode(t("ageUnit")));
+    tagRow.append(ageBadge);
+  }
   const typeBadge = el("span", "detail-hero-badge", t(`type${cap(e.type)}`));
-  titleWrap.append(typeBadge);
-  if (e.archived) titleWrap.append(el("span", "detail-hero-badge", t("archived")));
+  tagRow.append(typeBadge);
+  if (e.archived) tagRow.append(el("span", "detail-hero-badge", t("archived")));
+  titleWrap.append(tagRow);
   heroTop.append(titleWrap);
   hero.append(heroTop);
 
@@ -798,9 +809,7 @@ function detailView(): HTMLElement {
   // 周年 / 周岁作为补充信息，与天数层级区分
   const extra: string[] = [];
   if (d.captionKey === "years") extra.push(t("years", { n: d.captionArg ?? 0 }));
-  const age = ageOf(e, today);
   if (age !== null) {
-    extra.push(t("yearsOld", { n: age }));
     const nextAge = nextAgeOf(e, today);
     if (nextAge !== null && nextAge > age) extra.push(t("turning", { n: nextAge }));
   }
