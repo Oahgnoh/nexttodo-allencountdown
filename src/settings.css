@@ -85,10 +85,11 @@
   margin: 0;
 }
 
-/* 顶部开关：使用徽章 */
+/* 顶部开关：使用徽章（开关本身用宿主原生 nt-switch） */
 .settings-switch-row {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 12px;
   min-height: 60px;
   padding: 10px var(--nt-space);
@@ -104,39 +105,6 @@
 
 .settings-switch {
   flex: none;
-  width: 46px;
-  height: 28px;
-  padding: 0;
-  border: 0;
-  border-radius: 100px;
-  background: var(--nt-surface-container);
-  position: relative;
-  cursor: pointer;
-  -webkit-appearance: none;
-  appearance: none;
-  transition: background 0.18s;
-  touch-action: manipulation;
-}
-
-.settings-switch::after {
-  content: "";
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: var(--nt-surface, var(--nt-group));
-  box-shadow: 0 1px 3px color-mix(in srgb, var(--nt-text) 28%, transparent);
-  transition: transform 0.18s;
-}
-
-.settings-switch[aria-checked="true"] {
-  background: var(--nt-primary);
-}
-
-.settings-switch[aria-checked="true"]::after {
-  transform: translateX(18px);
 }
 
 /* 归档行：图标 + 名称/类型日期 + 取消归档 */

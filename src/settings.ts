@@ -177,22 +177,16 @@ function sectionHead(title: string, count?: number): HTMLElement {
 function badgeSection(): HTMLElement {
   const section = el("section", "settings-section");
   const card = el("div", "settings-card");
-  const row = el("div", "settings-switch-row");
+  const row = el("label", "settings-switch-row");
   const main = el("div", "settings-switch-main");
   main.append(
     el("span", "settings-row-name", t("useBadge")),
     el("span", "settings-row-meta", t("useBadgeSub")),
   );
-  const sw = el("button", "settings-switch");
-  sw.type = "button";
-  sw.setAttribute("role", "switch");
-  sw.setAttribute("aria-checked", String(savedUseBadge()));
-  sw.setAttribute("aria-label", t("useBadge"));
-  sw.addEventListener("click", () => {
-    const next = !savedUseBadge();
-    saveUseBadge(next);
-    sw.setAttribute("aria-checked", String(next));
-  });
+  // 使用宿主原生开关，确保跟随主题与宿主样式
+  const sw = ntEl("nt-switch", "settings-switch") as HTMLInputElement;
+  sw.checked = savedUseBadge();
+  sw.addEventListener("change", () => saveUseBadge(sw.checked));
   row.append(main, sw);
   card.append(row);
   section.append(card);
