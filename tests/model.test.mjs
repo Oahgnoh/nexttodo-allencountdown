@@ -215,6 +215,14 @@ export default async function runModelTests(m) {
   storage.set("entry/badbadge", { id: "badbadge", type: "birthday", icon: "gift", name: "坏徽章", date: "2000-01-01", badge: "golden" });
   eq((await m.loadEntries()).find((x) => x.id === "badbadge").badge, "gold", "未知徽章配色回退香槟金");
   eq(m.BADGE_TONES.join(","), "gold,silver,peach,porcelain", "徽章可选四色");
+  {
+    const mk = (date) => ({ id: "a", type: "anniversary", icon: "heart", name: "纪念", date, repeat: "yearly", timing: "up", badge: "porcelain" });
+    eq(m.anniversaryYearsOf(mk("2020-05-01"), new Date(2026, 4, 1)), 6, "纪念日当天算已满 6 周年");
+    eq(m.anniversaryYearsOf(mk("2020-05-01"), new Date(2026, 3, 30)), 5, "未到周年当天算已满 5 周年");
+    eq(m.anniversaryYearsOf(mk("2026-05-01"), new Date(2026, 3, 30)), null, "起始日未到不显示周年徽章");
+    eq(m.anniversaryYearsOf(mk("2026-05-01"), new Date(2026, 4, 1)), null, "未满一年不显示周年徽章");
+    eq(m.anniversaryYearsOf({ ...mk("2020-05-01"), type: "birthday" }, new Date(2026, 4, 1)), null, "非纪念日不返回周年数");
+  }
   eq(m.normalizeBadge("porcelain"), "porcelain", "白瓷徽章可保留");
   eq([m.normalizeBadge(undefined), m.normalizeBadge("peach"), m.normalizeBadge("x")], ["gold", "peach", "gold"], "normalizeBadge 兜底规则");
   eq(m.newEntry("birthday", 1).badge, "gold", "新建默认香槟金徽章");

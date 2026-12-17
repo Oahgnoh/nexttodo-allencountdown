@@ -415,6 +415,15 @@ export function ageOf(e: Entry, today: Date): number | null {
   return age >= 0 ? age : null;
 }
 
+/** 纪念日已满的周年数（每年重复或非重复均按经过的整年计）。非纪念日、起始日未到或未满一年为 null。 */
+export function anniversaryYearsOf(e: Entry, today: Date): number | null {
+  if (e.type !== "anniversary") return null;
+  const base = parseDate(e.date);
+  if (base.getTime() > today.getTime()) return null;
+  const years = fullYears(base, today);
+  return years >= 1 ? years : null;
+}
+
 /** 下一次生日当天将满的周岁；今天就是生日时等于当前周岁。非生日或出生日期在未来为 null。 */
 export function nextAgeOf(e: Entry, today: Date): number | null {
   const age = ageOf(e, today);

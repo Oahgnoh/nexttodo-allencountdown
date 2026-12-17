@@ -5,6 +5,7 @@ import {
   type Entry,
   type EntryType,
   ageOf,
+  anniversaryYearsOf,
   cardDisplayOf,
   dateStr,
   defaultIcon,
@@ -430,12 +431,14 @@ function card(entry: Entry, d: Display, today: Date): HTMLElement {
     const right = el("div", "right");
     const nameRow = el("div", "name-row");
     nameRow.append(el("span", "name", entry.name));
-    // 置顶生日：把「N 周岁」做成金属徽章紧跟在名字后面，说明行只保留「距生日」
-    if (entry.type === "birthday" && age !== null) {
+    // 置顶生日 / 纪念日：把「N 周岁 / N 周年」做成金属徽章紧跟在名字后面
+    const badgeYears = entry.type === "birthday" ? age : anniversaryYearsOf(entry, today);
+    if (badgeYears !== null) {
       const tone = normalizeBadge(entry.badge);
       const badge = el("span", `age-badge age-badge-${tone}`);
       stampBadge(badge, tone);
-      badge.append(el("b", undefined, String(age)), document.createTextNode(t("ageUnit")));
+      const unit = t(entry.type === "birthday" ? "ageUnit" : "anniversaryUnit");
+      badge.append(el("b", undefined, String(badgeYears)), document.createTextNode(unit));
       nameRow.append(badge);
     }
     right.append(nameRow);
@@ -775,13 +778,15 @@ function detailView(): HTMLElement {
   const tagRow = el("div", "detail-hero-tags");
   const typeBadge = el("span", "detail-hero-badge", t(`type${cap(e.type)}`));
   tagRow.append(typeBadge);
-  // 生日：周岁徽章放在类型标签右侧，与置顶卡片同一套金属铭牌
-  if (e.type === "birthday" && age !== null) {
+  // 生日 / 纪念日：周年徽章放在类型标签右侧，与置顶卡片同一套金属铭牌
+  const badgeYears = e.type === "birthday" ? age : anniversaryYearsOf(e, today);
+  if (badgeYears !== null) {
     const tone = normalizeBadge(e.badge);
-    const ageBadge = el("span", `age-badge age-badge-${tone}`);
-    stampBadge(ageBadge, tone);
-    ageBadge.append(el("b", undefined, String(age)), document.createTextNode(t("ageUnit")));
-    tagRow.append(ageBadge);
+    const yearBadge = el("span", `age-badge age-badge-${tone}`);
+    stampBadge(yearBadge, tone);
+    const unit = t(e.type === "birthday" ? "ageUnit" : "anniversaryUnit");
+    yearBadge.append(el("b", undefined, String(badgeYears)), document.createTextNode(unit));
+    tagRow.append(yearBadge);
   }
   if (e.archived) tagRow.append(el("span", "detail-hero-badge", t("archived")));
   titleWrap.append(tagRow);

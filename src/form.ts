@@ -361,13 +361,13 @@ export function showForm(opts: FormSheetOptions): FormSheet {
   dateRow.setAttribute("aria-haspopup", "dialog");
   fields.append(dateRow);
 
-  // 生日：置顶卡片上的周岁徽章可选金属配色（香槟金 / 冷银 / 蜜桃玫瑰）
-  if (draft.type === "birthday") {
+  // 生日 / 纪念日：卡片与详情页的周年徽章可选金属配色（香槟 / 冷银 / 蜜桃 / 白瓷）
+  if (draft.type === "birthday" || draft.type === "anniversary") {
     const badgeRow = ntEl("nt-row", "field-row badge-row");
     const badgeMain = el("span", "field-main");
     const badgeIcon = el("span", "field-icon");
     badgeIcon.append(iconEl("award", 20));
-    badgeMain.append(badgeIcon, el("span", "field-label", t("badge")));
+    badgeMain.append(badgeIcon, el("span", "field-label", t(draft.type === "birthday" ? "badge" : "badgeAnniversary")));
     const badgeChoices = el("span", "badge-choices");
     badgeChoices.slot = "end";
     const badgeButtons: HTMLButtonElement[] = [];
