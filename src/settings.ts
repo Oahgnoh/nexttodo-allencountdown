@@ -309,17 +309,23 @@ function backupSection(): HTMLElement {
   section.append(sectionHead(t("backupTitle")));
   section.append(el("p", "settings-sub", t("backupSub")));
   const card = el("div", "settings-card");
-  const row = el("div", "settings-backup-row");
-  const exportBtn = ntEl("nt-button", "settings-backup-btn");
-  exportBtn.setAttribute("variant", "tonal");
-  exportBtn.textContent = t("exportBackup");
-  exportBtn.addEventListener("click", () => void exportBackup());
-  const importBtn = ntEl("nt-button", "settings-backup-btn");
-  importBtn.setAttribute("variant", "text");
-  importBtn.textContent = t("importBackup");
-  importBtn.addEventListener("click", () => void importBackup());
-  row.append(exportBtn, importBtn);
-  card.append(row);
+  const item = (iconName: string, label: string, run: () => void) => {
+    const row = el("button", "settings-row settings-action-row");
+    row.type = "button";
+    row.addEventListener("click", run);
+    const icon = el("span", "settings-action-icon");
+    icon.setAttribute("aria-hidden", "true");
+    icon.append(iconEl(iconName, 20));
+    const main = el("span", "settings-row-main");
+    main.append(el("span", "settings-row-name", label));
+    const arrow = el("span", "settings-action-arrow");
+    arrow.setAttribute("aria-hidden", "true");
+    arrow.append(iconEl("chevron-right", 18));
+    row.append(icon, main, arrow);
+    return row;
+  };
+  card.append(item("download", t("exportBackup"), () => void exportBackup()));
+  card.append(item("upload", t("importBackup"), () => void importBackup()));
   section.append(card);
   return section;
 }

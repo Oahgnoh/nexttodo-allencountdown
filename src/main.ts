@@ -786,23 +786,20 @@ function detailView(): HTMLElement {
   page.setAttribute("aria-label", e.name);
   page.setAttribute("tabindex", "-1");
 
-  const bar = el("div", "detail-bar");
-  const backBtn = el("button", "detail-bar-btn");
-  backBtn.type = "button";
-  backBtn.setAttribute("aria-label", t("back"));
-  backBtn.append(iconEl("chevron-left", 24));
-  backBtn.addEventListener("click", () => closeDetail());
-  bar.append(backBtn);
-  const moreBtn = el("button", "detail-bar-btn detail-bar-more");
-  moreBtn.type = "button";
-  moreBtn.setAttribute("aria-label", t("actionsFor", { name: e.name }));
-  moreBtn.append(iconEl("more-horizontal", 22));
-  moreBtn.addEventListener("click", () => {
-    // 详情页底部已有编辑按钮，菜单里去掉重复的「编辑」
-    void showActions(moreBtn, e, anchorFromRect(moreBtn.getBoundingClientRect(), "end"), { allowEdit: false });
-  });
-  bar.append(moreBtn);
-  page.append(bar);
+  // 接口 1.2 起宿主提供原生返回键，这里不再重复绘制自绘返回栏；旧宿主保留兜底
+  const hasNativeBack = typeof nt.ui?.onBack === "function";
+  if (!hasNativeBack) {
+    const bar = el("div", "detail-bar");
+    const backBtn = el("button", "detail-bar-btn");
+    backBtn.type = "button";
+    backBtn.setAttribute("aria-label", t("back"));
+    backBtn.append(iconEl("chevron-left", 24));
+    backBtn.addEventListener("click", () => closeDetail());
+    bar.append(backBtn);
+    page.append(bar);
+  } else {
+    page.classList.add("has-native-back");
+  }
 
   const stage = el("div", "detail-stage");
   const content = el("div", "detail-content");
@@ -872,6 +869,17 @@ function detailView(): HTMLElement {
   }
   if (extra.length) fig.append(el("div", "detail-hero-extra", extra.join(" · ")));
   hero.append(fig);
+
+  // 操作菜单收进英雄区右上角的玻璃圆钮，省去顶部独立操作栏
+  const moreBtn = el("button", "detail-hero-more");
+  moreBtn.type = "button";
+  moreBtn.setAttribute("aria-label", t("actionsFor", { name: e.name }));
+  moreBtn.append(iconEl("more-horizontal", 20));
+  moreBtn.addEventListener("click", () => {
+    // 详情页底部已有编辑按钮，菜单里去掉重复的「编辑」
+    void showActions(moreBtn, e, anchorFromRect(moreBtn.getBoundingClientRect(), "end"), { allowEdit: false });
+  });
+  hero.append(moreBtn);
   content.append(hero);
 
   // 信息组：NextTodo 原生分组行，包在浅色卡片里，延续原生样式

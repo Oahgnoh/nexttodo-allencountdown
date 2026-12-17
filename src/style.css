@@ -679,9 +679,42 @@ body.has-undo .fab-wrap {
   background: var(--nt-press);
 }
 
-.detail-bar-more {
-  margin-left: auto;
-  margin-right: -10px;
+/* 有宿主原生返回键时隐藏自绘顶栏，内容顶部留出呼吸空间 */
+.detail-overlay.has-native-back .detail-stage {
+  padding-top: 12px;
+}
+
+/* 详情页英雄区右上角操作钮：与玻璃头像同一套半透明质感 */
+.detail-hero-more {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 2;
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--nt-surface, var(--nt-group)) 34%, transparent);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--nt-surface, var(--nt-group)) 16%, transparent);
+  color: inherit;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  -webkit-appearance: none;
+  appearance: none;
+  transition: background 0.15s;
+}
+
+.detail-hero-more:active {
+  background: color-mix(in srgb, var(--nt-surface, var(--nt-group)) 30%, transparent);
+}
+
+@media (hover: hover) {
+  .detail-hero-more:hover {
+    background: color-mix(in srgb, var(--nt-surface, var(--nt-group)) 24%, transparent);
+  }
 }
 
 @media (hover: hover) {
@@ -741,6 +774,7 @@ body.has-undo .fab-wrap {
   display: flex;
   align-items: center;
   gap: 13px;
+  padding-right: 40px;
 }
 
 .detail-hero-avatar {
@@ -1875,6 +1909,10 @@ body.form-open {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
     overflow: visible;
+  }
+  /* 单列时置顶卡靠 .cards 容器裁剪圆角；宽屏下容器透明，需由卡片自身保留圆角 */
+  html[data-layout="wide"] .card-item.pinned-item .card {
+    border-radius: var(--nt-radius);
   }
   html[data-layout="wide"] .group-note {
     max-width: 928px;
