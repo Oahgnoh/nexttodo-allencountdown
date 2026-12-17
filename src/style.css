@@ -1817,7 +1817,14 @@ body.form-open {
   }
 }
 
-/* 详情页标题下的标签排：周岁徽章在左、类型标签在右 */
+/* 详情页标题行右侧的周岁徽章 */
+.detail-hero-age {
+  margin-left: auto;
+  padding: 3.5px 10px 4px;
+  font-size: 12px;
+}
+
+/* 详情页标题下的标签排 */
 .detail-hero-tags {
   display: flex;
   flex-wrap: wrap;

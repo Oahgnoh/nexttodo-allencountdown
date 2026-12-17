@@ -14,8 +14,8 @@ export type Timing = "up" | "down";
 export type IconShape = "circle" | "rounded";
 export const ICON_SHAPES: IconShape[] = ["circle", "rounded"];
 /** 置顶生日卡片周岁徽章的金属配色：香槟金（默认）、冷银、蜜桃玫瑰。 */
-export type BadgeTone = "gold" | "silver" | "peach";
-export const BADGE_TONES: BadgeTone[] = ["gold", "silver", "peach"];
+export type BadgeTone = "gold" | "silver" | "peach" | "porcelain";
+export const BADGE_TONES: BadgeTone[] = ["gold", "silver", "peach", "porcelain"];
 
 export interface Entry {
   id: string;

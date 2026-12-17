@@ -50,6 +50,17 @@ const PALETTES: Record<BadgeTone, BadgePalette> = {
     bevel: "rgba(128, 64, 38, 0.34)",
     ring: "rgba(152, 82, 54, 0.4)",
   },
+  porcelain: {
+    m1: "#ffffff",
+    m2: "#f7f6f3",
+    m3: "#e0ddd7",
+    m4: "#faf9f6",
+    m5: "#ffffff",
+    ink: "#45413a",
+    hi: "rgba(255, 255, 255, 0.85)",
+    bevel: "rgba(122, 116, 105, 0.28)",
+    ring: "rgba(150, 144, 133, 0.4)",
+  },
 };
 
 /** 给元素套上某一种金属徽章的配色变量（与 style.css 里的 .age-badge 配合）。 */

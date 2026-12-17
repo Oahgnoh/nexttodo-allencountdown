@@ -134,6 +134,7 @@ const DICT: Record<string, Pair> = {
   badgeGold: ["香槟", "Champagne"],
   badgeSilver: ["冷银", "Silver"],
   badgePeach: ["蜜桃", "Peach"],
+  badgePorcelain: ["白瓷", "Porcelain"],
   actions: ["操作", "Actions"],
   actionsFor: ["「{name}」的操作", "Actions for {name}"],
   repeat: ["重复", "Repeat"],

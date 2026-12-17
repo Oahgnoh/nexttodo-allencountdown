@@ -214,7 +214,8 @@ export default async function runModelTests(m) {
   eq((await m.loadEntries()).find((x) => x.id === "badgep").badge, "silver", "徽章配色 silver 保存后保留");
   storage.set("entry/badbadge", { id: "badbadge", type: "birthday", icon: "gift", name: "坏徽章", date: "2000-01-01", badge: "golden" });
   eq((await m.loadEntries()).find((x) => x.id === "badbadge").badge, "gold", "未知徽章配色回退香槟金");
-  eq(m.BADGE_TONES.join(","), "gold,silver,peach", "徽章可选三色");
+  eq(m.BADGE_TONES.join(","), "gold,silver,peach,porcelain", "徽章可选四色");
+  eq(m.normalizeBadge("porcelain"), "porcelain", "白瓷徽章可保留");
   eq([m.normalizeBadge(undefined), m.normalizeBadge("peach"), m.normalizeBadge("x")], ["gold", "peach", "gold"], "normalizeBadge 兜底规则");
   eq(m.newEntry("birthday", 1).badge, "gold", "新建默认香槟金徽章");
 
