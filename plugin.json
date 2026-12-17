@@ -10,13 +10,16 @@
   "author": {
     "name": "Oahgnoh"
   },
-  "version": "1.35.9",
+  "version": "1.35.10",
   "api": "1.0",
   "categories": [
     "view",
     "tool"
   ],
   "icon": "icon.svg",
+  "screenshots": [
+    "assets/preview.jpg"
+  ],
   "screens": [
     "phone",
     "computer"
