@@ -1,5 +1,5 @@
 /** 日期计算、周年推算、迁移与存储格式的单元测试（不依赖浏览器）。 */
-export default async function runModelTests(m, i18n, lunar, entryDate) {
+export default async function runModelTests(m, i18n, lunar, entryDate, zodiac) {
   const { displayOf, parseDate, occurrenceOnOrAfter, ageOf, isValidDate, newEntry } = m;
 
   let pass = 0;
@@ -383,12 +383,26 @@ export default async function runModelTests(m, i18n, lunar, entryDate) {
     }
     eq(i18n.t("lunarYearOption", { y: 2026 }), "2026年", "农历年份滚轮不带干支");
     eq([i18n.solarYearOption(2026), i18n.solarMonthOption(12), i18n.solarDayOption(8)], ["2026年", "12月", "8日"], "公历滚轮选项中文");
+    if (zodiac) {
+      const z = (mo, d) => zodiac.zodiacOf(T(2026, mo, d)).id;
+      eq(
+        [zodiac.zodiacOf(T(2026, 1, 19)).id, z(1, 20), z(2, 18), z(2, 19), z(3, 20), z(3, 21)],
+        ["capricorn", "aquarius", "aquarius", "pisces", "pisces", "aries"],
+        "星座跨年与水瓶/双鱼/白羊边界",
+      );
+      eq([z(4, 19), z(4, 20), z(12, 21), z(12, 22), z(12, 31)], ["aries", "taurus", "sagittarius", "capricorn", "capricorn"], "星座其余边界");
+      eq(zodiac.zodiacOf(T(2024, 2, 29)).id, "pisces", "2 月 29 日生日为双鱼座");
+      eq([zodiac.ZODIACS.length, new Set(zodiac.ZODIACS.map((x) => x.id)).size], [12, 12], "十二星座且 id 唯一");
+      eq(zodiac.ZODIACS.every((x) => /^#[0-9A-F]{6}$/i.test(x.color)), true, "星座主色为 6 位十六进制");
+      eq(zodiac.zodiacName(zodiac.ZODIACS[1]), "双鱼座", "星座中文名");
+    }
     globalThis.nt.context = { language: "en" };
     eq(i18n.previewText("Until", 5), "5 days left", "英文实时摘要：N days left");
     eq(i18n.previewText("Until", 1), "1 day left", "英文实时摘要：1 day left");
     eq(i18n.t("badgeTitle"), "Badges", "设置页徽章小标题");
     eq([i18n.solarYearOption(2026), i18n.solarMonthOption(12), i18n.solarDayOption(8)], ["2026", "Dec", "8"], "公历滚轮选项英文");
     eq(i18n.t("lunarYearOption", { y: 2027 }), "2027", "农历年份滚轮英文不带干支");
+    if (zodiac) eq(zodiac.zodiacName(zodiac.ZODIACS[1]), "Pisces", "星座英文名");
     globalThis.nt.context = prevContext;
   }
 

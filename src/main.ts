@@ -41,6 +41,7 @@ import { syncContext } from "./env";
 import { cap, el, ntEl } from "./dom";
 import { type FormSheet, showForm } from "./form";
 import { stampBadge } from "./badge";
+import { zodiacPill } from "./zodiac-badge";
 import { FILTERS, type Filter, loadPrefs, savedFilter, savedUseBadge, saveFilter } from "./prefs";
 
 const app = document.querySelector<HTMLElement>("#app")!;
@@ -509,6 +510,15 @@ function card(entry: Entry, d: Display, today: Date): HTMLElement {
       badge.append(el("b", undefined, String(badgeYears)), document.createTextNode(unit));
       nameRow.append(badge);
     }
+    // 星座徽章：生日专属，跟随徽章总开关；关闭时不显示
+    let zodiacText = "";
+    if (useBadge) {
+      const pill = zodiacPill(entry);
+      if (pill) {
+        zodiacText = pill.textContent ?? "";
+        nameRow.append(pill);
+      }
+    }
     right.append(nameRow);
     const figure = el("div", "figure");
     if (d.number) {
@@ -530,7 +540,7 @@ function card(entry: Entry, d: Display, today: Date): HTMLElement {
 
     item.setAttribute(
       "aria-label",
-      [t("pinned"), entry.name, dateText, metaText, valueText, repeatMeta, captionText].filter(Boolean).join(sep),
+      [t("pinned"), entry.name, zodiacText, dateText, metaText, valueText, repeatMeta, captionText].filter(Boolean).join(sep),
     );
   } else {
     const badge = el("div", "icon-badge");
@@ -851,6 +861,11 @@ function detailView(): HTMLElement {
     const unit = t(e.type === "birthday" ? "ageUnit" : "anniversaryUnit");
     yearBadge.append(el("b", undefined, String(badgeYears)), document.createTextNode(unit));
     tagRow.append(yearBadge);
+  }
+  // 星座徽章：仅生日展示，跟随徽章总开关
+  if (useBadge) {
+    const pill = zodiacPill(e);
+    if (pill) tagRow.append(pill);
   }
   if (e.archived) tagRow.append(el("span", "detail-hero-badge", t("archived")));
   titleWrap.append(tagRow);

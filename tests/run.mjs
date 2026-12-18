@@ -6,7 +6,7 @@ import { createRequire } from "node:module";
 import ts from "typescript";
 
 const dir = mkdtempSync(join(tmpdir(), "countdown-test-"));
-for (const name of ["icons", "lunar", "model", "i18n", "entry-date"]) {
+for (const name of ["icons", "lunar", "model", "i18n", "entry-date", "zodiac"]) {
   const src = readFileSync(new URL(`../src/${name}.ts`, import.meta.url), "utf8");
   const out = ts.transpileModule(src, {
     compilerOptions: {
@@ -29,6 +29,7 @@ const lunar = require(join(dir, "lunar.js"));
 const model = require(join(dir, "model.js"));
 const i18n = require(join(dir, "i18n.js"));
 const entryDate = require(join(dir, "entry-date.js"));
+const zodiac = require(join(dir, "zodiac.js"));
 const { default: runModelTests } = await import("./model.test.mjs");
-const ok = await runModelTests(model, i18n, lunar, entryDate);
+const ok = await runModelTests(model, i18n, lunar, entryDate, zodiac);
 process.exit(ok ? 0 : 1);

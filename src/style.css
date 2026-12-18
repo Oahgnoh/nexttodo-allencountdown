@@ -2053,3 +2053,49 @@ html[data-scheme="dark"] .picker-overlay {
     right: max(var(--nt-space), calc((100vw - 960px) / 2 + var(--nt-space)));
   }
 }
+
+/* ---------- 星座徽章：生日的星座专属色胶囊（置顶卡片与详情页，跟随徽章总开关） ----------
+   胶囊底色由星座主色 --z 提亮/压深生成，白字；符号放在 15px 的白色微圆底里，与「周岁」金属牌同排 */
+.zodiac-pill {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px 2px 2px;
+  border-radius: 99px;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  color: var(--nt-surface, var(--nt-group));
+  background:
+    linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--z) 80%, var(--nt-surface, var(--nt-group))) 0%,
+      var(--z) 58%,
+      color-mix(in srgb, var(--z) 86%, var(--nt-text)) 125%
+    );
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--nt-surface, var(--nt-group)) 38%, transparent),
+    0 3px 8px -3px color-mix(in srgb, var(--z) 60%, transparent);
+}
+
+.zodiac-sym {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--nt-surface, var(--nt-group)) 24%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--nt-surface, var(--nt-group)) 18%, transparent);
+}
+
+.zodiac-sym .ico {
+  stroke-width: 2.3;
+}
+
+.detail-hero-tags .zodiac-pill {
+  margin-top: 0;
+}

@@ -9,12 +9,21 @@ Main features:
 - **Countdown**: days left until a date, with daily / weekly / monthly / yearly repeats.
 - **Anniversary**: days passed and which anniversary it is, optionally shown as a countdown.
 - **Birthday**: days until the next birthday and the age they will turn.
+- **Zodiac badge**: birthdays automatically show a zodiac pill in the sign's own colour on pinned cards and the detail page, hidden together with the Use badges switch.
 - **Lunar calendar**: birthdays and yearly anniversaries can follow the lunar calendar (leap months included); both Gregorian and lunar dates use scroll wheels and ages / anniversaries are computed on the lunar calendar.
 - **Manage**: browse by All / Anniversary / Countdown / Birthday, pin up to 3, edit, archive and delete; undo within 6 seconds after deleting or archiving.
 - **Style**: pick from 60 line icons, 8 colours and circle / rounded-square shapes; follows the host's light / dark theme automatically.
 - **More**: tap a card for details, tap New to add; archived items live in the plugin's Settings page with batch delete.
 - **Up next panel**: the top of Up next shows the 3 nearest upcoming days, switchable between a hairline list and horizontal pills in plugin Settings; tap All to see every day.
 - **Data**: stored in the plugin's own space, no permissions required.
+
+### Zodiac badge
+
+Birthdays show their zodiac sign automatically, with nothing extra to fill in:
+
+- Each of the 12 signs has its own colour; pinned cards and the detail page show a gradient pill with a hand-drawn line symbol and the sign name, while list cards stay clean.
+- The sign follows the entry date: Gregorian birthdays use the date itself; lunar birthdays keep the sign of the Gregorian date they were entered with; Feb 29 and the year-crossing Capricorn range (Dec 22 – Jan 19) are handled.
+- Zodiac badges follow the Use badges switch and hide together with age / year badges when it is off; names switch with the interface language.
 
 ## Install
 
