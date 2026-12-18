@@ -481,7 +481,6 @@ function draw() {
   selectionSync = null;
   const scrollY = window.scrollY;
   const page = el("div", "settings-page");
-  page.append(el("h1", "settings-title", t("settingsTitle")));
   page.append(badgeSection());
   page.append(panelSection());
   page.append(backupSection());
