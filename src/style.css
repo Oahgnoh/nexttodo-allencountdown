@@ -1809,10 +1809,82 @@ html[data-scheme="dark"] .picker-overlay {
 .field-row[hidden] {
   display: none;
 }
-/* 计时方式行隐藏后，由「重复」行成为字段组最后一行，补上宿主 :last-of-type 缺失的底部圆角 */
-.fields.timing-hidden .repeat-row {
-  border-bottom-left-radius: var(--nt-radius);
-  border-bottom-right-radius: var(--nt-radius);
+/* 提醒多选行：标签 + 当前策略提示，下方一排可多选的胶囊；始终是字段组最后一行，自动继承底部圆角 */
+.remind-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.remind-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.remind-meta {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--nt-text-variant);
+}
+
+.remind-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.remind-choice {
+  -webkit-appearance: none;
+  appearance: none;
+  min-height: 34px;
+  padding: 0 9px;
+  border: 0.5px solid var(--nt-outline-variant);
+  border-radius: 100px;
+  background: transparent;
+  color: var(--nt-text-variant);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.2;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.remind-choice:active {
+  background: var(--nt-press);
+}
+
+@media (hover: hover) {
+  .remind-choice:hover {
+    background: var(--nt-press);
+    color: var(--nt-text);
+  }
+}
+
+.remind-choice.selected {
+  border-color: transparent;
+  background: var(--nt-primary-container);
+  color: var(--nt-on-primary-container);
+}
+
+.remind-choice-none.selected {
+  background: var(--nt-surface-container, var(--nt-press));
+  color: var(--nt-text);
+}
+
+.remind-choice:focus-visible {
+  outline: 2px solid var(--nt-primary);
+  outline-offset: 2px;
 }
 
 .form-error[hidden] {

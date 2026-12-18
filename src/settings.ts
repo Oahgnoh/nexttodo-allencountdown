@@ -7,14 +7,29 @@ import {
   normalizeColor,
   normalizeEntry,
   normalizeShape,
+  pad,
   removeEntry,
   saveEntry,
   sortedActiveEntries,
   todayStart,
 } from "./model";
-import { t } from "./i18n";
+import { formatCardDate, t } from "./i18n";
 import { entryDateLabel } from "./entry-date";
-import { loadPrefs, savedPanelStyle, savedUseBadge, savePanelStyle, saveUseBadge, type PanelStyle, PANEL_STYLES } from "./prefs";
+import {
+  loadPrefs,
+  normalizeRemindTime,
+  savedPanelStyle,
+  savedRemindEnabled,
+  savedRemindTime,
+  savedUseBadge,
+  savePanelStyle,
+  saveRemindEnabled,
+  saveRemindTime,
+  saveUseBadge,
+  type PanelStyle,
+  PANEL_STYLES,
+} from "./prefs";
+import { REMIND_MAX, reminderStatus, syncReminders } from "./reminders";
 import { iconEl, normalizeIcon } from "./icons";
 import { syncContext } from "./env";
 import { cap, el, ntEl } from "./dom";
@@ -40,6 +55,8 @@ let loadFailed = false;
 
 /** 当前页面的选择状态刷新函数，操作中禁用按钮时复用。 */
 let selectionSync: (() => void) | null = null;
+/** 重绘提醒区块后登记的排程状态刷新函数。 */
+let refreshReminderStatus: (() => Promise<void>) | null = null;
 
 function runSelectionSync() {
   if (selectionSync) selectionSync();
@@ -205,6 +222,83 @@ function badgeSection(): HTMLElement {
   row.append(main, sw);
   card.append(row);
   section.append(card);
+  return section;
+}
+
+/** 日期提醒：全局总开关、可配置默认提醒时间、当前排程状态（跟随即时同步）。 */
+function reminderSection(): HTMLElement {
+  const section = el("section", "settings-section");
+  section.append(sectionHead(t("remindTitle")));
+  section.append(el("p", "settings-sub", t("remindSectionSub")));
+  const card = el("div", "settings-card");
+
+  const switchRow = el("label", "settings-switch-row");
+  const switchMain = el("div", "settings-switch-main");
+  switchMain.append(
+    el("span", "settings-row-name", t("remindSwitch")),
+    el("span", "settings-row-meta", t("remindSwitchSub")),
+  );
+  const sw = ntEl("nt-switch", "settings-switch") as HTMLInputElement;
+  sw.checked = savedRemindEnabled();
+  switchRow.append(switchMain, sw);
+  card.append(switchRow);
+
+  const timeRow = el("div", "settings-remind-time-row");
+  const timeMain = el("div", "settings-switch-main");
+  timeMain.append(
+    el("span", "settings-row-name", t("remindTime")),
+    el("span", "settings-row-meta", t("remindTimeSub")),
+  );
+  // 默认提醒时间使用宿主原生时间选择组件（点开是 NextTodo 的时间选择）
+  const time = ntEl("nt-time", "settings-remind-time") as HTMLElement & { value: string };
+  time.setAttribute("value", savedRemindTime());
+  time.setAttribute("aria-label", t("remindTime"));
+  timeRow.append(timeMain, time);
+  card.append(timeRow);
+
+  const statusWrap = el("div", "settings-remind-status");
+  const statusMain = el("p");
+  const statusLimit = el("p", "settings-remind-limit");
+  statusWrap.append(statusMain, statusLimit);
+  card.append(statusWrap);
+  section.append(card);
+
+  async function refreshStatus() {
+    if (!statusWrap.isConnected) return;
+    const st = await reminderStatus();
+    if (!statusWrap.isConnected) return;
+    let mainText: string;
+    if (!st.supported) mainText = t("remindUnsupported");
+    else if (!st.enabled) mainText = t("remindStatusOff");
+    else if (!st.items.length) mainText = t("remindStatusNone");
+    else {
+      const next = st.items[0];
+      const d = new Date(next.at);
+      const when = `${formatCardDate(d, todayStart())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      mainText = t("remindStatusCount", { n: st.items.length, when, title: next.title });
+    }
+    statusMain.textContent = mainText;
+    const full = st.supported && st.enabled && st.items.length >= REMIND_MAX;
+    statusLimit.hidden = !full;
+    statusLimit.textContent = full ? t("remindStatusFull") : "";
+  }
+  refreshReminderStatus = refreshStatus;
+
+  const applyAndSync = async () => {
+    await syncReminders();
+    await refreshStatus();
+  };
+  sw.addEventListener("change", () => {
+    saveRemindEnabled(sw.checked);
+    void applyAndSync();
+  });
+  time.addEventListener("change", () => {
+    const next = normalizeRemindTime(time.value);
+    if (next !== time.value) time.value = next;
+    saveRemindTime(next);
+    void applyAndSync();
+  });
+  void refreshStatus();
   return section;
 }
 
@@ -472,8 +566,10 @@ function batchSection(): HTMLElement {
 
 function draw() {
   selectionSync = null;
+  refreshReminderStatus = null;
   const scrollY = window.scrollY;
   const page = el("div", "settings-page");
+  page.append(reminderSection());
   page.append(panelSection());
   page.append(badgeSection());
   page.append(backupSection());
@@ -515,6 +611,10 @@ async function reload(): Promise<boolean> {
     entriesSignature = sig;
     draw();
   }
+  // 条目变化（删除 / 归档 / 导入）后重排提醒，并刷新区块里的排程状态
+  void syncReminders().then(() => {
+    if (refreshReminderStatus) return refreshReminderStatus();
+  });
   return true;
 }
 

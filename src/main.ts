@@ -60,6 +60,7 @@ import {
   saveSort,
 } from "./prefs";
 import { installNeutralTokens } from "./neutral";
+import { syncReminders, takeReminderTap } from "./reminders";
 
 installNeutralTokens();
 
@@ -1104,6 +1105,27 @@ function openDetail(entry: Entry) {
   app.querySelector<HTMLElement>(".detail-overlay")?.focus({ preventScroll: true });
 }
 
+/** 通知点击直达：后台收到点击后写本设备标记，主页在启动后短时间内多查几次，接住后台稍晚写下的标记。 */
+let tapOpening = false;
+async function checkReminderTap() {
+  if (tapOpening || formSheet || detail) return;
+  tapOpening = true;
+  try {
+    const entryId = await takeReminderTap();
+    if (!entryId || formSheet || detail) return;
+    const found = entries.find((e) => e.id === entryId && !e.archived);
+    if (found) openDetail(found);
+  } finally {
+    tapOpening = false;
+  }
+}
+
+function scheduleReminderTapChecks() {
+  for (const delay of [0, 300, 800, 1500, 2400]) {
+    window.setTimeout(() => void checkReminderTap(), delay);
+  }
+}
+
 function closeDetailInternal() {
   detail = null;
   const id = restoreFocusId;
@@ -1648,6 +1670,8 @@ async function runReload(opts: { keepScroll?: boolean }): Promise<boolean> {
     const next = await loadEntries();
     const sig = `${dateStr(todayStart())}|${savedUseBadge()}|${sortMode}|${savedCustomOrder().join(",")}|${JSON.stringify(next)}`;
     entries = next;
+    // 条目有变化时立即重排本设备的提醒（后台也会滚动补排，这里让编辑后马上生效）
+    void syncReminders();
     if (detail) {
       const found = entries.find((x) => x.id === detail!.id);
       if (found) detail = found;
@@ -1722,6 +1746,8 @@ document.addEventListener("visibilitychange", () => {
   if (day !== currentDay) currentDay = day;
   // 回到前台时按当前时间重排；同时重新读取存储，接住设置页里的归档/批量删除改动
   scheduleSync(0);
+  // 若用户刚从通知点进来，这里接住后台稍晚写下的点击标记
+  void checkReminderTap();
   // 休眠后原定时器可能延迟，回到前台时按当前时间重新对齐
   scheduleMidnight();
 });
@@ -1729,6 +1755,7 @@ document.addEventListener("visibilitychange", () => {
 window.addEventListener("focus", () => {
   if (formSheet || document.visibilityState === "hidden") return;
   scheduleSync(150);
+  void checkReminderTap();
 });
 
 syncContext();
@@ -1762,5 +1789,7 @@ async function start(attempt = 0) {
   if (!app.querySelector(".page")) void draw();
   currentDay = dateStr(todayStart());
   scheduleMidnight();
+  // 通知点击打开插件后，等后台把点击事件交过来并写下标记
+  scheduleReminderTapChecks();
 }
 void start();

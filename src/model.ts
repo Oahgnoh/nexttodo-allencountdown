@@ -26,6 +26,10 @@ export const ICON_SHAPES: IconShape[] = ["circle", "rounded"];
 export type BadgeTone = "porcelain" | "gold" | "silver" | "peach";
 export const BADGE_TONES: BadgeTone[] = ["porcelain", "gold", "silver", "peach"];
 
+/** 每个日子可选的多档提醒：提前天数（0 为当天）。 */
+export const REMIND_OFFSETS = [0, 1, 3, 7] as const;
+export type RemindOffset = (typeof REMIND_OFFSETS)[number];
+
 export interface Entry {
   id: string;
   type: EntryType;
@@ -42,6 +46,8 @@ export interface Entry {
   badge: BadgeTone;
   /** 生日 / 每年纪念日可选按农历重复：存农历月日与是否闰月，date 存起始公历日期（对应的农历年由它得出）。 */
   lunar: LunarDate | null;
+  /** 提醒档位：0 当天、1/3/7 提前天数；空数组为不提醒。 */
+  remind: RemindOffset[];
   order: number;
   createdAt: number;
 }
@@ -110,9 +116,20 @@ function migrate(e: Entry): Entry {
     archived: e.archived === true,
     badge: normalizeBadge(e.badge),
     lunar,
+    remind: normalizeRemind((e as Partial<Entry>).remind),
     order: typeof e.order === "number" ? e.order : 0,
     createdAt: typeof e.createdAt === "number" ? e.createdAt : Date.now(),
   };
+}
+
+/** 提醒档位兜底：旧数据缺字段时默认当天提醒；显式空数组保留「不提醒」。 */
+export function normalizeRemind(raw: unknown): RemindOffset[] {
+  if (!Array.isArray(raw)) return [0];
+  const kept = new Set<RemindOffset>();
+  for (const v of raw) {
+    if (typeof v === "number" && (REMIND_OFFSETS as readonly number[]).includes(v)) kept.add(v as RemindOffset);
+  }
+  return [...kept].sort((a, b) => a - b);
 }
 
 function normalizeRepeat(r: unknown): Repeat {
@@ -136,8 +153,8 @@ function normalizeLunar(raw: unknown, base: Date): LunarDate | null {
   return { month, day: Math.min(day, maxDay), leap };
 }
 
-/** 存储格式版本：v5 增加备注 note 与归档 archived；v6 增加徽章配色 badge；v7 增加农历重复 lunar。 */
-export const ENTRY_SCHEMA = 7;
+/** 存储格式版本：v5 增加备注 note 与归档 archived；v6 增加徽章配色 badge；v7 增加农历重复 lunar；v8 增加多档提醒 remind。 */
+export const ENTRY_SCHEMA = 8;
 
 /** 写出存储时的字段清单集中在这里，避免 saveEntry 与 migrate 各维护一份。 */
 function toStored(e: Entry) {
@@ -157,6 +174,7 @@ function toStored(e: Entry) {
     archived: e.archived,
     badge: normalizeBadge(e.badge),
     lunar: e.lunar ? { month: e.lunar.month, day: e.lunar.day, leap: e.lunar.leap } : null,
+    remind: normalizeRemind(e.remind),
     order: e.order,
     createdAt: e.createdAt,
   };
@@ -250,6 +268,7 @@ export function newEntry(type: EntryType, order: number): Entry {
     archived: false,
     badge: "porcelain",
     lunar: null,
+    remind: [0],
     order,
     createdAt: Date.now(),
   };
@@ -326,7 +345,7 @@ function lunarOccurrence(e: Entry, lunarYear: number): Date | null {
 }
 
 /** 从 from 起 >= from 的下一次发生日；农历条目按农历月日换算到公历（不早于起始日）。 */
-function nextOccurrenceFrom(e: Entry, from: Date): Date {
+export function nextOccurrenceFrom(e: Entry, from: Date): Date {
   const base = parseDate(e.date);
   const repeat = effectiveRepeat(e);
   if (!isLunarEntry(e) || repeat !== "yearly") return occurrenceOnOrAfter(base, repeat, from);

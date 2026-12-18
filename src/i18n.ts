@@ -253,6 +253,31 @@ const DICT: Record<string, Pair> = {
   lunarYearCol: ["农历年份", "Lunar year"],
   lunarMonthCol: ["农历月份", "Lunar month"],
   lunarDayCol: ["农历日期", "Lunar day"],
+  // 日期提醒：表单多选、设置页总开关与时间、排程状态、通知文案
+  remind: ["提醒", "Remind"],
+  remindTitle: ["日期提醒", "Date reminders"],
+  remindSectionSub: ["在重要日子的当天或提前若干天发出通知，可在每个日子中单独选择", "Notify on the day or days before important dates; choose per date"],
+  remindSwitch: ["开启日期提醒", "Enable reminders"],
+  remindSwitchSub: ["使用系统通知提醒重要日子", "Use system notifications for important dates"],
+  remindTime: ["默认提醒时间", "Default reminder time"],
+  remindTimeSub: ["所选提醒档位在这天按此时间发出通知", "Notifications arrive at this time on each selected day"],
+  remindUnsupported: ["当前设备无法发送通知（网页版不支持）", "Notifications aren't available on this device (web not supported)"],
+  remindStatusOff: ["提醒已关闭", "Reminders are off"],
+  remindStatusNone: ["近 30 天没有待提醒的日子", "No reminders in the next 30 days"],
+  remindStatusCount: ["已排程 {n} 条 · 下一条：{when}「{title}」", "{n} scheduled · Next: {when} “{title}”"],
+  remindStatusFull: ["已排满 20 条，更远的提醒会在临近时自动补上", "All 20 slots are in use; later reminders are added as they near"],
+  remindFormOff: ["提醒总开关已关闭", "Reminders are off"],
+  remindFormUnsupported: ["当前设备无法发送通知", "Notifications aren't available here"],
+  remindFormAt: ["默认时间 {time}", "Default time {time}"],
+  remindChipOnDay: ["当天", "On day"],
+  remindChipBeforeOne: ["提前1天", "1d before"],
+  remindChipBefore: ["提前{n}天", "{n}d before"],
+  remindChipNone: ["不提醒", "Off"],
+  remindNotifToday: ["{name} · 今天", "{name} · Today"],
+  remindNotifBeforeOne: ["{name} · 还有 1 天", "{name} · 1 day left"],
+  remindNotifBefore: ["{name} · 还有 {n} 天", "{name} · {n} days left"],
+  remindNotifBody: ["{date} · {type}", "{date} · {type}"],
+  remindActionOpen: ["查看", "View"],
 };
 
 const MONTHS_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -284,6 +309,17 @@ export function formatCardDate(d: Date, today: Date): string {
   return sameYear
     ? `${MONTHS_EN[d.getMonth()]} ${d.getDate()}`
     : `${MONTHS_EN[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
+}
+
+/** 通知正文里的短日期（不带年份）：中文「9月1日」，英文「Sep 1」。 */
+export function shortDateLabel(d: Date): string {
+  return lang() === "zh" ? `${d.getMonth() + 1}月${d.getDate()}日` : `${MONTHS_EN[d.getMonth()]} ${d.getDate()}`;
+}
+
+/** 表单里的提醒档位名称：当天 / 提前 1 天 / 提前 N 天。 */
+export function remindChipLabel(days: number): string {
+  if (days === 0) return t("remindChipOnDay");
+  return days === 1 ? t("remindChipBeforeOne") : t("remindChipBefore", { n: days });
 }
 
 /** 天数单位：英文按单复数取 day / days。 */

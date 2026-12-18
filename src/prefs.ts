@@ -1,4 +1,4 @@
-/** 本地偏好：上次浏览的分类、图标形状、排序方式与自定义顺序，存在插件自己的存储里。归档已移到设置页，旧偏好里的 archived 会回退到「所有」。 */
+/** 本地偏好：上次浏览的分类、图标形状、排序方式、自定义顺序与提醒设置，存在插件自己的存储里。归档已移到设置页，旧偏好里的 archived 会回退到「所有」。 */
 
 import type { IconShape, SortMode } from "./model";
 
@@ -14,6 +14,8 @@ const USE_BADGE_KEY = "pref/useBadge";
 const PANEL_STYLE_KEY = "pref/panelStyle";
 const SORT_KEY = "pref/sort";
 const CUSTOM_ORDER_KEY = "pref/customOrder";
+const REMIND_ENABLED_KEY = "pref/remindEnabled";
+const REMIND_TIME_KEY = "pref/remindTime";
 export const FILTERS: Filter[] = ["all", "anniversary", "countdown", "birthday"];
 
 let storedFilter: Filter = "all";
@@ -22,6 +24,8 @@ let storedUseBadge = true;
 let storedPanelStyle: PanelStyle = "list";
 let storedSort: SortMode = "timeAsc";
 let storedCustomOrder: string[] = [];
+let storedRemindEnabled = true;
+let storedRemindTime = "09:00";
 
 function isFilter(v: unknown): v is Filter {
   return typeof v === "string" && (FILTERS as string[]).includes(v);
@@ -35,15 +39,22 @@ function isIdList(v: unknown): v is string[] {
   return Array.isArray(v) && v.every((x) => typeof x === "string");
 }
 
+/** 提醒时间必须是 24 小时制 HH:MM，否则退回默认 09:00。 */
+export function normalizeRemindTime(v: unknown): string {
+  return typeof v === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : "09:00";
+}
+
 /** 启动时读取；读取失败退回默认值，不阻塞界面。 */
 export async function loadPrefs(): Promise<void> {
-  const [f, s, b, p, sort, order] = await Promise.all([
+  const [f, s, b, p, sort, order, remindOn, remindTime] = await Promise.all([
     nt.storage.get(FILTER_KEY).catch(() => undefined),
     nt.storage.get(SHAPE_KEY).catch(() => undefined),
     nt.storage.get(USE_BADGE_KEY).catch(() => undefined),
     nt.storage.get(PANEL_STYLE_KEY).catch(() => undefined),
     nt.storage.get(SORT_KEY).catch(() => undefined),
     nt.storage.get(CUSTOM_ORDER_KEY).catch(() => undefined),
+    nt.storage.get(REMIND_ENABLED_KEY).catch(() => undefined),
+    nt.storage.get(REMIND_TIME_KEY).catch(() => undefined),
   ]);
   storedFilter = isFilter(f) ? f : "all";
   storedShape = s === "rounded" ? "rounded" : "circle";
@@ -51,6 +62,8 @@ export async function loadPrefs(): Promise<void> {
   storedPanelStyle = p === "pills" ? "pills" : "list";
   storedSort = isSortMode(sort) ? sort : "timeAsc";
   storedCustomOrder = isIdList(order) ? order : [];
+  storedRemindEnabled = remindOn !== false;
+  storedRemindTime = normalizeRemindTime(remindTime);
 }
 
 export function savedFilter(): Filter {
@@ -115,4 +128,27 @@ export function saveCustomOrder(ids: string[]): void {
   if (ids.length === storedCustomOrder.length && ids.every((id, i) => id === storedCustomOrder[i])) return;
   storedCustomOrder = ids.slice();
   void nt.storage.set(CUSTOM_ORDER_KEY, ids).catch(() => {});
+}
+
+/** 日期提醒总开关：默认开启，可在设置页关闭；关闭后会收回本插件排程的所有通知。 */
+export function savedRemindEnabled(): boolean {
+  return storedRemindEnabled;
+}
+
+export function saveRemindEnabled(on: boolean): void {
+  if (storedRemindEnabled === on) return;
+  storedRemindEnabled = on;
+  void nt.storage.set(REMIND_ENABLED_KEY, on).catch(() => {});
+}
+
+/** 默认提醒时间（HH:MM），默认 09:00；各条目按所选提前档位在这天发出。 */
+export function savedRemindTime(): string {
+  return storedRemindTime;
+}
+
+export function saveRemindTime(time: string): void {
+  const next = normalizeRemindTime(time);
+  if (storedRemindTime === next) return;
+  storedRemindTime = next;
+  void nt.storage.set(REMIND_TIME_KEY, next).catch(() => {});
 }

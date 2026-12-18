@@ -98,6 +98,40 @@
   flex: none;
 }
 
+/* 日期提醒：开关行 + 默认时间行 + 排程状态；沿用设置页的卡片与开关行样式 */
+.settings-remind-time-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 64px;
+  padding: 10px var(--nt-space);
+  border-top: 0.5px solid var(--nt-outline-variant);
+}
+
+.settings-remind-time {
+  flex: none;
+}
+
+.settings-remind-status {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0 var(--nt-space) 12px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--nt-text-variant);
+}
+
+.settings-remind-status p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.settings-remind-limit[hidden] {
+  display: none;
+}
+
 /* 「接下来」面板样式：卡片里放宿主原生分段控件 */
 .settings-panel-card {
   padding: 12px var(--nt-space);

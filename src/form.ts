@@ -2,8 +2,10 @@ import {
   BADGE_TONES,
   ENTRY_COLORS,
   ICON_SHAPES,
+  REMIND_OFFSETS,
   type Entry,
   type EntryType,
+  type RemindOffset,
   type Repeat,
   type Timing,
   ageOf,
@@ -14,6 +16,7 @@ import {
   newEntry,
   normalizeBadge,
   normalizeColor,
+  normalizeRemind,
   normalizeShape,
   parseDate,
   saveEntry,
@@ -36,6 +39,7 @@ import {
   lunarLabelWithYear,
   lunarMonthName,
   previewText,
+  remindChipLabel,
   repeatLabel,
   solarDayOption,
   solarMonthOption,
@@ -44,9 +48,8 @@ import {
 } from "./i18n";
 import { ENTRY_ICONS, iconEl, normalizeIcon } from "./icons";
 import { cap, el, ntEl } from "./dom";
-import { savedShape, saveShape } from "./prefs";
+import { savedRemindEnabled, savedRemindTime, savedShape, saveShape, savedUseBadge } from "./prefs";
 import { stampBadge } from "./badge";
-import { savedUseBadge } from "./prefs";
 
 const REPEATS: Repeat[] = ["none", "daily", "weekly", "monthly", "yearly"];
 const ANNIVERSARY_REPEATS: Repeat[] = ["none", "yearly"];
@@ -107,7 +110,7 @@ function onEnter(node: HTMLElement, fn: () => void) {
  */
 /** 表单可编辑字段的快照：用于判断用户是否改过内容，避免误关时静默丢失。 */
 function fieldKey(e: Entry): string {
-  return JSON.stringify([e.name, e.note, e.date, e.lunar, e.type, e.repeat, e.timing, e.icon, e.color, e.shape, e.badge]);
+  return JSON.stringify([e.name, e.note, e.date, e.lunar, e.type, e.repeat, e.timing, e.icon, e.color, e.shape, e.badge, e.remind]);
 }
 
 export function showForm(opts: FormSheetOptions): FormSheet {
@@ -121,6 +124,7 @@ export function showForm(opts: FormSheetOptions): FormSheet {
   draft.color = normalizeColor(draft.color, draft.type);
   draft.shape = isNew ? savedShape() : normalizeShape(draft.shape);
   draft.badge = normalizeBadge(draft.badge);
+  draft.remind = normalizeRemind(draft.remind);
   const title = t(isNew ? `create${cap(draft.type)}` : `edit${cap(draft.type)}`);
 
   let busy = false;
@@ -843,6 +847,65 @@ export function showForm(opts: FormSheetOptions): FormSheet {
     }
   }
   syncTimingRow();
+
+  // ---- 提醒：多选当天 / 提前 1、3、7 天；全部取消即不提醒。时间与总开关在设置页配置 ----
+  const remindRow = ntEl("nt-row", "field-row remind-row");
+  const remindInner = el("div", "remind-inner");
+  const remindHead = el("div", "remind-head");
+  const remindMain = el("span", "field-main");
+  const remindIcon = el("span", "field-icon");
+  remindIcon.append(iconEl("bell", 20));
+  remindMain.append(remindIcon, el("span", "field-label", t("remind")));
+  const remindMeta = el("span", "remind-meta", t("remind"));
+  const updateRemindMeta = () => {
+    if (!nt.context.can?.notify) remindMeta.textContent = t("remindFormUnsupported");
+    else if (!savedRemindEnabled()) remindMeta.textContent = t("remindFormOff");
+    else remindMeta.textContent = t("remindFormAt", { time: savedRemindTime() });
+  };
+  updateRemindMeta();
+  remindHead.append(remindMain, remindMeta);
+  const remindChoices = el("div", "remind-choices");
+  const offsetButtons: HTMLButtonElement[] = [];
+  const makeChoice = (cls: string) => {
+    const b = el("button", `remind-choice ${cls}`);
+    b.type = "button";
+    return b;
+  };
+  for (const offset of REMIND_OFFSETS) {
+    const b = makeChoice("remind-choice-day");
+    b.dataset.offset = String(offset);
+    b.textContent = remindChipLabel(offset);
+    b.addEventListener("click", () => {
+      const cur = draft.remind;
+      draft.remind = normalizeRemind(cur.includes(offset) ? cur.filter((x) => x !== offset) : [...cur, offset]);
+      syncRemind();
+    });
+    offsetButtons.push(b);
+    remindChoices.append(b);
+  }
+  const noneBtn = makeChoice("remind-choice-none");
+  noneBtn.textContent = t("remindChipNone");
+  noneBtn.addEventListener("click", () => {
+    draft.remind = [];
+    syncRemind();
+  });
+  remindChoices.append(noneBtn);
+  function syncRemind() {
+    for (const b of offsetButtons) {
+      const offset = Number(b.dataset.offset) as RemindOffset;
+      const on = draft.remind.includes(offset);
+      b.classList.toggle("selected", on);
+      b.setAttribute("aria-pressed", String(on));
+    }
+    const off = draft.remind.length === 0;
+    noneBtn.classList.toggle("selected", off);
+    noneBtn.setAttribute("aria-pressed", String(off));
+  }
+  syncRemind();
+  remindInner.append(remindHead, remindChoices);
+  remindRow.append(remindInner);
+  fields.append(remindRow);
+
   // ---- 备注：可选的多行文字，展示在详情页底部 ----
   const noteCard = el("div", "note-card");
   const noteHead = el("div", "note-head");
