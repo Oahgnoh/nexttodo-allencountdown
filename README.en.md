@@ -1,9 +1,5 @@
 Countdown & Anniversary keeps the days that matter in one page — countdowns, anniversaries and birthdays, showing at a glance how many days are left or how many have passed.
 
-<p align="center">
-  <img src="assets/preview.jpg" alt="Countdown & Anniversary preview" width="360" />
-</p>
-
 Main features:
 
 - **Countdown**: days left until a date, with daily / weekly / monthly / yearly repeats.
