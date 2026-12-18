@@ -108,6 +108,20 @@ textarea {
 [data-color="indigo"] {
   --entry-color: color-mix(in srgb, var(--nt-chart-1, var(--nt-primary)) 52%, var(--nt-chart-4, var(--nt-primary)));
 }
+/* 中性色：黑（炭黑釉面 + 浅字）、白（纸白釉面 + 墨字）；--entry-fg 为深色卡面上的前景色。
+   --n-white / --n-black 由脚本注入根节点（见 neutral.ts），黑白固定、不随主题变化 */
+[data-color="black"] {
+  --entry-color: color-mix(in srgb, var(--n-black) 86%, var(--n-white));
+  --entry-fg: var(--n-white);
+  --entry-tint: color-mix(in srgb, var(--n-black) 12%, var(--nt-group));
+  --entry-ink: color-mix(in srgb, var(--n-black) 36%, var(--nt-text));
+}
+[data-color="white"] {
+  --entry-color: var(--n-white);
+  --entry-fg: color-mix(in srgb, var(--n-black) 88%, var(--n-white));
+  --entry-tint: color-mix(in srgb, var(--n-black) 7%, var(--nt-group));
+  --entry-ink: color-mix(in srgb, var(--n-black) 12%, var(--nt-text));
+}
 
 button:focus-visible,
 input:focus-visible,
@@ -125,8 +139,8 @@ input:focus-visible,
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: color-mix(in srgb, var(--entry-color, var(--nt-chart-2)) 16%, var(--nt-group));
-  color: color-mix(in srgb, var(--entry-color, var(--nt-chart-2)) 68%, var(--nt-text));
+  background: var(--entry-tint, color-mix(in srgb, var(--entry-color, var(--nt-chart-2)) 16%, var(--nt-group)));
+  color: var(--entry-ink, color-mix(in srgb, var(--entry-color, var(--nt-chart-2)) 68%, var(--nt-text)));
 }
 
 /* ---------- 删除后的内联撤销条 ---------- */

@@ -15,6 +15,9 @@ import { daysEl } from "./days";
 import { iconEl, normalizeIcon } from "./icons";
 import { syncContext } from "./env";
 import { el, ntEl } from "./dom";
+import { installNeutralTokens } from "./neutral";
+
+installNeutralTokens();
 
 const app = document.querySelector<HTMLElement>("#app")!;
 

@@ -40,8 +40,8 @@
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: color-mix(in srgb, var(--entry-color, var(--nt-chart-2)) 15%, var(--nt-group));
-  color: color-mix(in srgb, var(--entry-color, var(--nt-chart-2)) 70%, var(--nt-text));
+  background: var(--entry-tint, color-mix(in srgb, var(--entry-color, var(--nt-chart-2)) 15%, var(--nt-group)));
+  color: var(--entry-ink, color-mix(in srgb, var(--entry-color, var(--nt-chart-2)) 70%, var(--nt-text)));
 }
 
 .dlg-mid {

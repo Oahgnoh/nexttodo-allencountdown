@@ -17,6 +17,9 @@ import { iconEl, normalizeIcon } from "./icons";
 import { syncContext } from "./env";
 import { el } from "./dom";
 import { loadPrefs, savedPanelStyle } from "./prefs";
+import { installNeutralTokens } from "./neutral";
+
+installNeutralTokens();
 
 const app = document.querySelector<HTMLElement>("#app")!;
 /** 面板最多展示的临近日子数。 */

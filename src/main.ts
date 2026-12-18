@@ -43,6 +43,9 @@ import { type FormSheet, showForm } from "./form";
 import { stampBadge } from "./badge";
 import { zodiacPill } from "./zodiac-badge";
 import { FILTERS, type Filter, loadPrefs, savedFilter, savedUseBadge, saveFilter } from "./prefs";
+import { installNeutralTokens } from "./neutral";
+
+installNeutralTokens();
 
 const app = document.querySelector<HTMLElement>("#app")!;
 

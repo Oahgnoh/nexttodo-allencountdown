@@ -130,6 +130,8 @@ const DICT: Record<string, Pair> = {
   colorPink: ["粉色", "Pink"],
   colorPurple: ["紫色", "Purple"],
   colorIndigo: ["靛蓝", "Indigo"],
+  colorBlack: ["黑色", "Black"],
+  colorWhite: ["白色", "White"],
   shape: ["形状", "Shape"],
   shapeCircle: ["圆形", "Circle"],
   shapeRounded: ["圆角方形", "Rounded"],

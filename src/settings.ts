@@ -18,6 +18,9 @@ import { loadPrefs, savedPanelStyle, savedUseBadge, savePanelStyle, saveUseBadge
 import { iconEl, normalizeIcon } from "./icons";
 import { syncContext } from "./env";
 import { cap, el, ntEl } from "./dom";
+import { installNeutralTokens } from "./neutral";
+
+installNeutralTokens();
 
 const app = document.querySelector<HTMLElement>("#app")!;
 

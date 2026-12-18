@@ -13,10 +13,10 @@ import {
 
 export type EntryType = "anniversary" | "countdown" | "birthday";
 export type Repeat = "none" | "daily" | "weekly" | "monthly" | "yearly";
-/** 条目配色：5 个主题图表色 + 3 个由主题变量派生的颜色；默认按类型取（纪念日橙、倒数日绿、生日紫）。 */
-export type EntryColor = "blue" | "teal" | "green" | "orange" | "red" | "pink" | "purple" | "indigo";
-/** 按色相环相邻排列：蓝 → 靛蓝 → 紫 → 粉 → 红 → 橙 → 绿 → 青，相邻颜色最接近。 */
-export const ENTRY_COLORS: EntryColor[] = ["blue", "indigo", "purple", "pink", "red", "orange", "green", "teal"];
+/** 条目配色：5 个主题图表色 + 3 个由主题变量派生的颜色 + 黑白中性色；默认按类型取（纪念日橙、倒数日绿、生日紫）。 */
+export type EntryColor = "blue" | "teal" | "green" | "orange" | "red" | "pink" | "purple" | "indigo" | "black" | "white";
+/** 按色相环相邻排列：蓝 → 靛蓝 → 紫 → 粉 → 红 → 橙 → 绿 → 青，末尾为黑、白两枚中性色。 */
+export const ENTRY_COLORS: EntryColor[] = ["blue", "indigo", "purple", "pink", "red", "orange", "green", "teal", "black", "white"];
 /** 纪念日的展示方式：up 正计时（累计已过天数，默认），down 倒计时（距下一次周年）。 */
 export type Timing = "up" | "down";
 /** 图标底色形状：circle 圆形（默认），rounded 大圆角方形。 */

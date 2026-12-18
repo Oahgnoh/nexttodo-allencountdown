@@ -188,8 +188,8 @@ export default async function runModelTests(m, i18n, lunar, entryDate, zodiac) {
   eq((await m.loadEntries()).find((x) => x.id === "badcolor").color, "green", "未知配色回退按类型默认色");
   eq([m.defaultColor("anniversary"), m.defaultColor("countdown"), m.defaultColor("birthday")], ["orange", "green", "purple"], "三种类型的默认配色保持不变");
   eq(m.newEntry("anniversary", 1).color, "orange", "新建纪念日默认橙色");
-  eq(m.ENTRY_COLORS.length, 8, "提供 8 种可选配色");
-  eq(m.ENTRY_COLORS.join(","), "blue,indigo,purple,pink,red,orange,green,teal", "可选配色按相邻色相排序");
+  eq(m.ENTRY_COLORS.length, 10, "提供 10 种可选配色（8 彩色 + 黑 + 白）");
+  eq(m.ENTRY_COLORS.join(","), "blue,indigo,purple,pink,red,orange,green,teal,black,white", "可选配色按相邻色相排序，黑白置于末尾");
   storage.set("entry/teal", { id: "teal", type: "countdown", icon: "clock", name: "青色", date: "2020-01-01", repeat: "none", color: "teal" });
   eq((await m.loadEntries()).find((x) => x.id === "teal").color, "teal", "新配色 teal 保存后保留");
   eq([m.normalizeColor("red", "countdown"), m.normalizeColor("indigo", "birthday")], ["red", "indigo"], "新配色 red / indigo 被识别");

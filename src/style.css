@@ -242,12 +242,12 @@ body {
   min-height: 120px;
   padding: 12px 16px;
   overflow: hidden;
-  color: var(--nt-surface, var(--nt-group));
+  color: var(--entry-fg, var(--nt-surface, var(--nt-group)));
   background:
     linear-gradient(color-mix(in srgb, var(--nt-text) 18%, transparent), color-mix(in srgb, var(--nt-text) 18%, transparent)),
     radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--entry-color, var(--nt-chart-2)) 80%, var(--nt-text)) 0%, transparent 55%),
     linear-gradient(125deg, color-mix(in srgb, var(--entry-color, var(--nt-chart-2)) 86%, var(--nt-text)) 0%, var(--entry-color, var(--nt-chart-2)) 48%, color-mix(in srgb, var(--entry-color, var(--nt-chart-2)) 80%, var(--nt-text)) 130%);
-  box-shadow: 0 10px 24px -14px color-mix(in srgb, var(--entry-color, var(--nt-chart-2)) 70%, transparent), inset 0 1px 0 color-mix(in srgb, var(--nt-surface, var(--nt-group)) 45%, transparent);
+  box-shadow: 0 10px 24px -14px color-mix(in srgb, var(--entry-color, var(--nt-chart-2)) 70%, transparent), inset 0 1px 0 color-mix(in srgb, var(--entry-fg, var(--nt-surface, var(--nt-group))) 45%, transparent);
 }
 
 /* 整卡已有鲜明配色边界，去掉卡片分隔线与按下覆盖层，避免糊住渐变 */
@@ -258,7 +258,49 @@ body {
 }
 
 .card.pinned:focus-visible {
-  outline-color: var(--nt-surface, var(--nt-group));
+  outline-color: var(--entry-fg, var(--nt-surface, var(--nt-group)));
+}
+
+/* 黑色：炭黑釉面，左上柔光；白色：纸白釉面，深描边与淡投影避免白底隐形 */
+.card.pinned[data-color="black"],
+[data-color="black"] .detail-hero-v2 {
+  background:
+    radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--n-white) 20%, transparent) 0%, transparent 55%),
+    linear-gradient(125deg, color-mix(in srgb, var(--n-white) 24%, var(--n-black)) 0%, color-mix(in srgb, var(--n-white) 11%, var(--n-black)) 46%, color-mix(in srgb, var(--n-white) 4%, var(--n-black)) 128%);
+  box-shadow:
+    0 12px 26px -14px color-mix(in srgb, var(--n-black) 72%, transparent),
+    inset 0 1px 0 color-mix(in srgb, var(--n-white) 22%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, var(--n-white) 7%, transparent);
+}
+
+/* 白卡上的玻璃底座改用浅墨色薄层，避免深色块过重 */
+.card.pinned[data-color="white"] > .glass-ico,
+[data-color="white"] .card.pinned > .glass-ico,
+[data-color="white"] .detail-hero-avatar {
+  background: color-mix(in srgb, var(--n-black) 5%, transparent);
+  border-color: color-mix(in srgb, var(--n-black) 11%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--n-white) 74%, transparent);
+}
+
+[data-color="white"] .detail-hero-more {
+  border-color: color-mix(in srgb, var(--n-black) 11%, transparent);
+  background: color-mix(in srgb, var(--n-black) 4%, transparent);
+}
+
+[data-color="white"] .detail-hero-more:active,
+[data-color="white"] .detail-hero-more:hover {
+  background: color-mix(in srgb, var(--n-black) 9%, transparent);
+}
+
+.card.pinned[data-color="white"],
+[data-color="white"] .detail-hero-v2 {
+  background:
+    radial-gradient(120% 90% at 0% 0%, var(--n-white) 0%, transparent 60%),
+    linear-gradient(125deg, var(--n-white) 0%, color-mix(in srgb, var(--n-white) 96%, var(--n-black)) 52%, color-mix(in srgb, var(--n-white) 90%, var(--n-black)) 128%);
+  box-shadow:
+    0 12px 26px -16px color-mix(in srgb, var(--n-black) 34%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, var(--n-black) 9%, transparent),
+    inset 0 1px 0 var(--n-white);
 }
 
 /* 右下角超大半透明同款图标水印，增加纵深 */
@@ -289,9 +331,9 @@ body {
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: color-mix(in srgb, var(--nt-surface, var(--nt-group)) 22%, transparent);
-  border: 1px solid color-mix(in srgb, var(--nt-surface, var(--nt-group)) 45%, transparent);
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--nt-surface, var(--nt-group)) 30%, transparent);
+  background: color-mix(in srgb, var(--entry-fg, var(--nt-surface, var(--nt-group))) 22%, transparent);
+  border: 1px solid color-mix(in srgb, var(--entry-fg, var(--nt-surface, var(--nt-group))) 45%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--entry-fg, var(--nt-surface, var(--nt-group))) 30%, transparent);
   -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
 }
@@ -314,7 +356,7 @@ body {
   font-size: 11.5px;
   line-height: 1.3;
   font-variant-numeric: tabular-nums;
-  color: color-mix(in srgb, var(--nt-surface, var(--nt-group)) 94%, transparent);
+  color: color-mix(in srgb, var(--entry-fg, var(--nt-surface, var(--nt-group))) 94%, transparent);
 }
 
 /* 右栏：名称 + 加大号天数 + 语义说明，与左侧图标垂直居中对齐 */
@@ -380,7 +422,7 @@ body {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  color: color-mix(in srgb, var(--nt-surface, var(--nt-group)) 95%, transparent);
+  color: color-mix(in srgb, var(--entry-fg, var(--nt-surface, var(--nt-group))) 95%, transparent);
 }
 
 .card.pinned .note::before {
@@ -696,9 +738,9 @@ body.has-undo .fab-wrap {
   display: grid;
   place-items: center;
   padding: 0;
-  border: 1px solid color-mix(in srgb, var(--nt-surface, var(--nt-group)) 34%, transparent);
+  border: 1px solid color-mix(in srgb, var(--entry-fg, var(--nt-surface, var(--nt-group))) 34%, transparent);
   border-radius: 50%;
-  background: color-mix(in srgb, var(--nt-surface, var(--nt-group)) 16%, transparent);
+  background: color-mix(in srgb, var(--entry-fg, var(--nt-surface, var(--nt-group))) 16%, transparent);
   color: inherit;
   -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
@@ -708,12 +750,12 @@ body.has-undo .fab-wrap {
 }
 
 .detail-hero-more:active {
-  background: color-mix(in srgb, var(--nt-surface, var(--nt-group)) 30%, transparent);
+  background: color-mix(in srgb, var(--entry-fg, var(--nt-surface, var(--nt-group))) 30%, transparent);
 }
 
 @media (hover: hover) {
   .detail-hero-more:hover {
-    background: color-mix(in srgb, var(--nt-surface, var(--nt-group)) 24%, transparent);
+    background: color-mix(in srgb, var(--entry-fg, var(--nt-surface, var(--nt-group))) 24%, transparent);
   }
 }
 
@@ -746,12 +788,12 @@ body.has-undo .fab-wrap {
   overflow: hidden;
   padding: 20px 20px 22px;
   border-radius: 22px;
-  color: var(--nt-surface, var(--nt-group));
+  color: var(--entry-fg, var(--nt-surface, var(--nt-group)));
   background:
     linear-gradient(color-mix(in srgb, var(--nt-text) 18%, transparent), color-mix(in srgb, var(--nt-text) 18%, transparent)),
     radial-gradient(130% 80% at 12% 0%, color-mix(in srgb, var(--entry-color, var(--nt-chart-2)) 80%, var(--nt-text)) 0%, transparent 52%),
     linear-gradient(140deg, color-mix(in srgb, var(--entry-color, var(--nt-chart-2)) 88%, var(--nt-text)) 0%, var(--entry-color, var(--nt-chart-2)) 46%, color-mix(in srgb, var(--entry-color, var(--nt-chart-2)) 80%, var(--nt-text)) 135%);
-  box-shadow: 0 16px 34px -18px color-mix(in srgb, var(--entry-color, var(--nt-chart-2)) 72%, transparent), inset 0 1px 0 color-mix(in srgb, var(--nt-surface, var(--nt-group)) 45%, transparent);
+  box-shadow: 0 16px 34px -18px color-mix(in srgb, var(--entry-color, var(--nt-chart-2)) 72%, transparent), inset 0 1px 0 color-mix(in srgb, var(--entry-fg, var(--nt-surface, var(--nt-group))) 45%, transparent);
 }
 
 .detail-hero-wm {
@@ -785,9 +827,9 @@ body.has-undo .fab-wrap {
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: color-mix(in srgb, var(--nt-surface, var(--nt-group)) 24%, transparent);
-  border: 1px solid color-mix(in srgb, var(--nt-surface, var(--nt-group)) 46%, transparent);
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--nt-surface, var(--nt-group)) 30%, transparent);
+  background: color-mix(in srgb, var(--entry-fg, var(--nt-surface, var(--nt-group))) 24%, transparent);
+  border: 1px solid color-mix(in srgb, var(--entry-fg, var(--nt-surface, var(--nt-group))) 46%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--entry-fg, var(--nt-surface, var(--nt-group))) 30%, transparent);
   -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
   color: inherit;
@@ -819,7 +861,7 @@ body.has-undo .fab-wrap {
   line-height: 1;
   padding: 4px 10px;
   border-radius: 100px;
-  background: color-mix(in srgb, var(--nt-surface, var(--nt-group)) 6%, transparent);
+  background: color-mix(in srgb, var(--entry-fg, var(--nt-surface, var(--nt-group))) 6%, transparent);
   color: inherit;
 }
 
@@ -835,7 +877,7 @@ body.has-undo .fab-wrap {
 .detail-hero-label {
   font-size: 12.5px;
   font-weight: 600;
-  color: color-mix(in srgb, var(--nt-surface, var(--nt-group)) 94%, transparent);
+  color: color-mix(in srgb, var(--entry-fg, var(--nt-surface, var(--nt-group))) 94%, transparent);
 }
 
 .detail-hero-figure {
@@ -871,7 +913,7 @@ body.has-undo .fab-wrap {
   font-size: 13px;
   font-weight: 600;
   line-height: 1.4;
-  color: color-mix(in srgb, var(--nt-surface, var(--nt-group)) 96%, transparent);
+  color: color-mix(in srgb, var(--entry-fg, var(--nt-surface, var(--nt-group))) 96%, transparent);
 }
 
 /* 原生信息行的浅色卡片容器，与深色玻璃主题自适应 */
@@ -1145,8 +1187,8 @@ body.form-open {
   place-items: center;
   border-radius: 50%;
   transition: transform 0.15s cubic-bezier(0.2, 0.9, 0.25, 1);
-  background: color-mix(in srgb, var(--entry-color, var(--nt-chart-2)) 16%, var(--nt-group));
-  color: color-mix(in srgb, var(--entry-color, var(--nt-chart-2)) 68%, var(--nt-text));
+  background: var(--entry-tint, color-mix(in srgb, var(--entry-color, var(--nt-chart-2)) 16%, var(--nt-group)));
+  color: var(--entry-ink, color-mix(in srgb, var(--entry-color, var(--nt-chart-2)) 68%, var(--nt-text)));
 }
 
 .icon-caret {
@@ -1420,21 +1462,35 @@ html[data-scheme="dark"] .picker-overlay {
 }
 
 /* 颜色：恢复原来的单行 8 色块（自适应宽度），不再换行占两行 */
+/* 10 色横向滑动：每枚固定宽度，左右留出选中环空间，隐藏滚动条 */
 .swatches {
-  flex: 1 1 auto;
+  flex: 1 1 0;
+  width: 0;
   min-width: 0;
-  display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
-  justify-items: center;
+  display: flex;
+  align-items: center;
   gap: 2px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 4px 2px;
+  margin: -4px -2px;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+}
+
+.swatches::-webkit-scrollbar {
+  display: none;
 }
 
 .swatch-btn {
-  width: 100%;
-  max-width: 34px;
+  flex: 0 0 34px;
+  width: 34px;
   aspect-ratio: 1;
   height: auto;
   min-height: 0;
+  scroll-snap-align: center;
   display: grid;
   place-items: center;
   padding: 0;
@@ -1642,6 +1698,10 @@ html[data-scheme="dark"] .picker-overlay {
   border-radius: 50%;
   background: var(--entry-color, var(--nt-primary));
   box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--nt-outline) 35%, transparent);
+}
+
+[data-color="white"] .color-dot {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--nt-text) 18%, transparent);
 }
 
 /* ---------- 长按 / 右键操作菜单（删除项用错误色，单独分隔便于识别） ---------- */
