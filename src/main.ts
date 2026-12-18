@@ -94,8 +94,12 @@ function handleOverlayBack() {
   const top = overlayTokens.pop();
   if (!top) return;
   backReleases.delete(top);
-  if (closeActions) closeActions();
-  else if (formSheet) formSheet.close();
+  if (closeActions) {
+    closeActions();
+    // 详情页上的操作菜单不单独占用宿主返回层（否则宿主顶栏返回按钮文字会变成条目名），
+    // 宿主这次弹出的是详情层，这里把详情层补回去，停留在详情页
+    if (detail) detailToken = pushOverlayEntry(detail.name);
+  } else if (formSheet) formSheet.close();
   else if (detail) {
     detailToken = null;
     closeDetailInternal();
@@ -1007,14 +1011,16 @@ function anchorFromRect(rect: DOMRect, align: "start" | "end"): MenuAnchor {
  * 宿主的 nt.ui.choose 只能显示统一样式的文字项，无法把「删除」标成错误色，
  * 所以这里自己做菜单，其余样式（底色、圆角、投影、按压层）仍跟随主题变量。
  */
-function openActionMenu(at: Element, options: ActionOption[], anchor?: MenuAnchor, title?: string): Promise<MenuResult> {
+function openActionMenu(at: Element, options: ActionOption[], anchor?: MenuAnchor): Promise<MenuResult> {
   return new Promise((resolve) => {
     if (closeActions) {
       resolve({ value: null, token: null });
       return;
     }
-    // 菜单层沿用条目名称作为宿主顶栏标题，避免打开菜单时顶部标题跳变
-    const token = pushOverlayEntry(title);
+    // 宿主支持 onBack 时，详情页上的菜单不再压入额外层级：宿主顶栏返回按钮显示的是上一层标题，
+    // 多压一层会把文字从插件名变成条目名；返回键由详情层回调先关菜单再补回详情层。
+    // 列表页菜单保持无标题层级（沿用页面标题，顶栏文字不变），旧宿主仍用 history 兜底。
+    const token = detail && typeof nt.ui?.onBack === "function" ? null : pushOverlayEntry();
     let closed = false;
 
     const overlay = el("div", "action-overlay");
@@ -1127,7 +1133,7 @@ async function showActions(at: Element, entry: Entry, anchor?: MenuAnchor, opts:
   options.push({ value: "archive", label: t("archive") });
   options.push({ value: "delete", label: t("delete"), danger: true });
   try {
-    const res = await openActionMenu(at, options, anchor, entry.name);
+    const res = await openActionMenu(at, options, anchor);
     const value = res.value;
     if (!value) return;
     const current = entries.find((x) => x.id === entry.id);
