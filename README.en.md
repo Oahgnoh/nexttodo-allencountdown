@@ -1,5 +1,7 @@
 Countdown & Anniversary keeps the days that matter in one page — countdowns, anniversaries and birthdays, showing at a glance how many days are left or how many have passed.
 
+![Countdown & Anniversary: home page, pinned cards, twelve zodiac colour pills and dual-calendar notes](docs/preview.jpg)
+
 Main features:
 
 - **Countdown**: days left until a date, with daily / weekly / monthly / yearly repeats.
