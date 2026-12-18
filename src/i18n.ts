@@ -218,7 +218,8 @@ const DICT: Record<string, Pair> = {
   panelStyleList: ["列表", "List"],
   panelStylePills: ["胶囊", "Pills"],
   panelStyleLabel: ["显示样式", "Style"],
-  // 新建/编辑页的实时摘要  previewUntil: ["还有 {n} 天", "{n} days left"],
+  // 新建/编辑页的实时摘要
+  previewUntil: ["还有 {n} 天", "{n} days left"],
   previewSince: ["已经 {n} 天", "{n} days so far"],
   previewPassed: ["已过 {n} 天", "{n} days ago"],
   // 英文单数单独一份文案，避免出现 1 days

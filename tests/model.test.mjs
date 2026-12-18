@@ -1,5 +1,5 @@
 /** 日期计算、周年推算、迁移与存储格式的单元测试（不依赖浏览器）。 */
-export default async function runModelTests(m) {
+export default async function runModelTests(m, i18n) {
   const { displayOf, parseDate, occurrenceOnOrAfter, ageOf, isValidDate, newEntry } = m;
 
   let pass = 0;
@@ -306,6 +306,23 @@ export default async function runModelTests(m) {
   }
   restoreSleep();
   globalThis.nt.storage = original;
+
+  // 文案键必须真实存在：曾被注释误吞导致详情页出现「previewUntil」
+  if (i18n) {
+    const prevContext = globalThis.nt.context;
+    globalThis.nt.context = { language: "zh" };
+    eq(i18n.previewText("Until", 5), "还有 5 天", "中文实时摘要：还有 N 天");
+    eq(i18n.previewText("Until", 1), "还有 1 天", "中文实时摘要：单数");
+    eq(i18n.previewText("Since", 3), "已经 3 天", "中文实时摘要：已经 N 天");
+    eq(i18n.previewText("Passed", 8), "已过 8 天", "中文实时摘要：已过 N 天");
+    eq(i18n.t("panelStyleList"), "列表", "设置页样式名：列表");
+    eq(i18n.t("panelStylePills"), "胶囊", "设置页样式名：胶囊");
+    globalThis.nt.context = { language: "en" };
+    eq(i18n.previewText("Until", 5), "5 days left", "英文实时摘要：N days left");
+    eq(i18n.previewText("Until", 1), "1 day left", "英文实时摘要：1 day left");
+    eq(i18n.t("badgeTitle"), "Badges", "设置页徽章小标题");
+    globalThis.nt.context = prevContext;
+  }
 
   const total = pass + fail;
   console.log(`\n结果: ${total} 项, ${pass} 通过, ${fail} 失败`);
