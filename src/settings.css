@@ -107,6 +107,15 @@
   flex: none;
 }
 
+/* 「接下来」面板样式：卡片里放宿主原生分段控件 */
+.settings-panel-card {
+  padding: 12px var(--nt-space);
+}
+
+.panel-style-seg {
+  width: 100%;
+}
+
 /* 数据备份：与归档列表同款的可点击行（图标 + 名称 + 箭头） */
 .settings-action-row {
   width: 100%;

@@ -4,14 +4,20 @@ import type { IconShape } from "./model";
 
 export type Filter = "all" | "anniversary" | "countdown" | "birthday";
 
+/** “接下来”面板的显示样式：list 细线清单（默认），pills 胶囊横滑。 */
+export type PanelStyle = "list" | "pills";
+export const PANEL_STYLES: PanelStyle[] = ["list", "pills"];
+
 const FILTER_KEY = "pref/filter";
 const SHAPE_KEY = "pref/shape";
 const USE_BADGE_KEY = "pref/useBadge";
+const PANEL_STYLE_KEY = "pref/panelStyle";
 export const FILTERS: Filter[] = ["all", "anniversary", "countdown", "birthday"];
 
 let storedFilter: Filter = "all";
 let storedShape: IconShape = "circle";
 let storedUseBadge = true;
+let storedPanelStyle: PanelStyle = "list";
 
 function isFilter(v: unknown): v is Filter {
   return typeof v === "string" && (FILTERS as string[]).includes(v);
@@ -19,14 +25,16 @@ function isFilter(v: unknown): v is Filter {
 
 /** 启动时读取；读取失败退回默认值，不阻塞界面。 */
 export async function loadPrefs(): Promise<void> {
-  const [f, s, b] = await Promise.all([
+  const [f, s, b, p] = await Promise.all([
     nt.storage.get(FILTER_KEY).catch(() => undefined),
     nt.storage.get(SHAPE_KEY).catch(() => undefined),
     nt.storage.get(USE_BADGE_KEY).catch(() => undefined),
+    nt.storage.get(PANEL_STYLE_KEY).catch(() => undefined),
   ]);
   storedFilter = isFilter(f) ? f : "all";
   storedShape = s === "rounded" ? "rounded" : "circle";
   storedUseBadge = b !== false;
+  storedPanelStyle = p === "pills" ? "pills" : "list";
 }
 
 export function savedFilter(): Filter {
@@ -58,4 +66,15 @@ export function saveUseBadge(on: boolean): void {
   if (storedUseBadge === on) return;
   storedUseBadge = on;
   void nt.storage.set(USE_BADGE_KEY, on).catch(() => {});
+}
+
+/** “接下来”面板样式：缺省为细线清单。 */
+export function savedPanelStyle(): PanelStyle {
+  return storedPanelStyle;
+}
+
+export function savePanelStyle(style: PanelStyle): void {
+  if (storedPanelStyle === style) return;
+  storedPanelStyle = style;
+  void nt.storage.set(PANEL_STYLE_KEY, style).catch(() => {});
 }

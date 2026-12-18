@@ -14,7 +14,7 @@ import {
   todayStart,
 } from "./model";
 import { formatShortDate, t } from "./i18n";
-import { loadPrefs, savedUseBadge, saveUseBadge } from "./prefs";
+import { loadPrefs, savedPanelStyle, savedUseBadge, savePanelStyle, saveUseBadge, type PanelStyle, PANEL_STYLES } from "./prefs";
 import { iconEl, normalizeIcon } from "./icons";
 import { syncContext } from "./env";
 import { cap, el, ntEl } from "./dom";
@@ -211,6 +211,26 @@ function badgeSection(): HTMLElement {
   sw.addEventListener("change", () => saveUseBadge(sw.checked));
   row.append(main, sw);
   card.append(row);
+  section.append(card);
+  return section;
+}
+
+/** 「接下来」面板的显示样式：细线清单 / 胶囊横滑，用宿主原生分段控件。 */
+function panelSection(): HTMLElement {
+  const section = el("section", "settings-section");
+  section.append(sectionHead(t("panelStyle")));
+  section.append(el("p", "settings-sub", t("panelStyleSub")));
+  const card = el("div", "settings-card settings-panel-card");
+  const seg = ntEl("nt-segmented", "panel-style-seg") as HTMLElement & { value: string };
+  for (const value of PANEL_STYLES) {
+    const opt = document.createElement("option");
+    opt.value = value;
+    opt.textContent = t(value === "pills" ? "panelStylePills" : "panelStyleList");
+    seg.append(opt);
+  }
+  seg.setAttribute("value", savedPanelStyle());
+  seg.addEventListener("change", () => savePanelStyle(seg.value as PanelStyle));
+  card.append(seg);
   section.append(card);
   return section;
 }
@@ -463,6 +483,7 @@ function draw() {
   const page = el("div", "settings-page");
   page.append(el("h1", "settings-title", t("settingsTitle")));
   page.append(badgeSection());
+  page.append(panelSection());
   page.append(backupSection());
   page.append(archiveSection());
   page.append(batchSection());

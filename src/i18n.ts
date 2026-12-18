@@ -1,5 +1,7 @@
 /** 中英文案。界面跟随 nt.context.language。 */
 
+import type { Display } from "./model";
+
 export type Lang = "zh" | "en";
 
 export function lang(): Lang {
@@ -206,8 +208,16 @@ const DICT: Record<string, Pair> = {
   deleteFailed: ["部分日子删除失败，请重试", "Some dates couldn't be deleted. Please try again"],
   unarchiveFailed: ["操作失败，请重试", "Couldn't update. Please try again"],
   loadFailed: ["读取数据失败，请稍后重试", "Couldn't load your data. Please try again"],
-  // 新建/编辑页的实时摘要
-  previewUntil: ["还有 {n} 天", "{n} days left"],
+  // “接下来”顶部面板与全部列表对话框
+  panelTitle: ["倒数纪念日", "Dates"],
+  panelAll: ["全部", "All"],
+  panelToYears: ["距 {n} 周年", "To year {n}"],
+  panelStyle: ["「接下来」面板", "“Next” panel"],
+  panelStyleSub: ["显示在「接下来」顶部，只列即将到来的 3 个日子；可在插件页里单独关闭", "Shown above “Next” with the 3 upcoming dates; each device can turn it off in the plugin page"],
+  panelStyleList: ["细线清单", "List"],
+  panelStylePills: ["胶囊横滑", "Pills"],
+  panelStyleLabel: ["显示样式", "Style"],
+  // 新建/编辑页的实时摘要  previewUntil: ["还有 {n} 天", "{n} days left"],
   previewSince: ["已经 {n} 天", "{n} days so far"],
   previewPassed: ["已过 {n} 天", "{n} days ago"],
   // 英文单数单独一份文案，避免出现 1 days
@@ -282,4 +292,18 @@ export function iconLabel(name: string): string {
 export function repeatLabel(r: string, type?: string): string {
   if (type === "anniversary" && r === "yearly") return t("repeatYearlyAnniversary");
   return t(`repeat${r.charAt(0).toUpperCase()}${r.slice(1)}`);
+}
+
+/** 面板与全部列表里数字右侧的语义说明（生日「距生日」、倒数日「距目标日」、周年「距 N 周年」等）；今天为空。 */
+export function displayCaption(d: Display): string {
+  switch (d.captionKey) {
+    case "toBirthday": return t("labelToBirthday");
+    case "remaining": return t("labelRemaining");
+    case "notYet": return t("labelNotYet");
+    case "toYears": return t("panelToYears", { n: d.captionArg ?? 0 });
+    case "years": return t("years", { n: d.captionArg ?? 0 });
+    case "accumulated": return t("labelAccumulated");
+    case "elapsed": return t("labelElapsed");
+    case "today": return "";
+  }
 }

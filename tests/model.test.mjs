@@ -233,6 +233,29 @@ export default async function runModelTests(m) {
     eq(m.normalizeEntry(null), null, "导入非对象返回 null");
   }
 
+  // “接下来”面板与全部列表的条目筛选、排序
+  {
+    const today = T(2026, 12, 18);
+    const full = (id, type, date, extra = {}) => ({
+      id, type, icon: "heart", color: "blue", shape: "circle", name: id, note: "", date,
+      repeat: type === "birthday" ? "yearly" : "none", timing: "up", pinned: false, archived: false,
+      badge: "porcelain", order: 0, createdAt: 0, ...extra,
+    });
+    const list = [
+      full("past", "countdown", "2026-12-01"),
+      full("b", "countdown", "2026-12-25", { order: 1 }),
+      full("a", "birthday", "1990-12-20"),
+      full("pin", "countdown", "2027-06-01", { pinned: true, order: 9 }),
+      full("arch", "countdown", "2026-12-19", { archived: true }),
+      full("today", "anniversary", "2026-12-18"),
+      full("ann", "anniversary", "2020-05-01", { repeat: "yearly", timing: "down" }), // 倒计时模式，距下一次周年 134 天
+    ];
+    eq(m.upcomingEntries(list, today).map((x) => x.entry.id), ["pin", "today", "a", "b", "ann"], "面板条目：排除归档与已过，置顶优先再按临近，含倒计时纪念日");
+    eq(m.upcomingEntries(list, today, 3).map((x) => x.entry.id), ["pin", "today", "a"], "面板最多 3 条");
+    eq(m.sortedActiveEntries(list, today).map((x) => x.entry.id), ["pin", "today", "a", "b", "ann", "past"], "全部列表含已过，顺序同主页");
+    eq(m.upcomingEntries([full("x", "countdown", "2026-01-01")], today), [], "只有已过条目时面板为空");
+  }
+
   // saveEntry 对宿主瞬时写入失败的幂等重试
   const restoreSleep = m.__setWriteSleep(async () => {});
   const sample = { id: "r", type: "countdown", icon: "clock", name: "重试", date: "2030-01-01", repeat: "none", color: "green", shape: "circle", note: "", pinned: false, archived: false, order: 1, createdAt: 1 };

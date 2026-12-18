@@ -1,0 +1,104 @@
+/* ============================================================
+   「全部」对话框：列出所有未归档的日子
+   只用 --nt-* 主题变量、条目配色变量与 color-mix()。
+   ============================================================ */
+
+.dialog-page {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 4px var(--nt-space) 8px;
+}
+
+.dialog-empty {
+  padding-top: 12px;
+}
+
+.dlg-card {
+  border-radius: var(--nt-radius);
+  background: var(--nt-group);
+  box-shadow: var(--nt-card-edge);
+  overflow: hidden;
+}
+
+.dlg-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 54px;
+  padding: 8px 14px;
+}
+
+.dlg-row + .dlg-row {
+  border-top: 0.5px solid var(--nt-outline-variant);
+}
+
+.dlg-ic {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--entry-color, var(--nt-chart-2)) 15%, var(--nt-group));
+  color: color-mix(in srgb, var(--entry-color, var(--nt-chart-2)) 70%, var(--nt-text));
+}
+
+.dlg-mid {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.dlg-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14.5px;
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--nt-text);
+}
+
+.dlg-cap {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--nt-text-variant);
+}
+
+.days {
+  flex: none;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+  white-space: nowrap;
+}
+
+.days b {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  color: var(--nt-text);
+}
+
+.days-unit {
+  font-size: 10.5px;
+  line-height: 1;
+  color: var(--nt-text-variant);
+}
+
+.days-today {
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--nt-primary);
+}

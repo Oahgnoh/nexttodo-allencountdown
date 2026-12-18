@@ -429,6 +429,40 @@ export function anniversaryYearsOf(e: Entry, today: Date): number | null {
   return years >= 1 ? years : null;
 }
 
+/** 未归档条目的排序数据：置顶优先，其次按临近程度；倒计时模式的纪念日按距下一次周年的天数排。 */
+function orderedRows(entries: Entry[], today: Date): { entry: Entry; display: Display; sort: number; upcoming: boolean }[] {
+  return entries
+    .filter((e) => !e.archived)
+    .map((e) => {
+      const display = cardDisplayOf(e, today);
+      let sort = display.sortValue;
+      // 倒计时模式的纪念日：displayOf 的排序值是累计天数，这里改用距下一次周年的天数
+      if (e.type === "anniversary" && e.timing === "down" && effectiveRepeat(e) === "yearly") {
+        const next = nextAnniversaryOf(e, today);
+        if (next && next.years > 0) sort = next.days;
+      }
+      return { entry: e, display, sort, upcoming: sort < PAST_BASE };
+    })
+    .sort((a, b) => {
+      if (a.entry.pinned !== b.entry.pinned) return a.entry.pinned ? -1 : 1;
+      if (a.sort !== b.sort) return a.sort - b.sort;
+      return a.entry.order - b.entry.order;
+    });
+}
+
+/** 未归档条目按与主页一致的顺序排好（置顶优先，其次临近优先），附带展示数据。 */
+export function sortedActiveEntries(entries: Entry[], today: Date): { entry: Entry; display: Display }[] {
+  return orderedRows(entries, today).map(({ entry, display }) => ({ entry, display }));
+}
+
+/** “接下来”面板用的即将到来条目：只取今天及以后（不含已过 / 累计），按临近排序，可限制条数。 */
+export function upcomingEntries(entries: Entry[], today: Date, limit?: number): { entry: Entry; display: Display }[] {
+  const list = orderedRows(entries, today)
+    .filter((x) => x.upcoming)
+    .map(({ entry, display }) => ({ entry, display }));
+  return limit === undefined ? list : list.slice(0, limit);
+}
+
 /** 下一次生日当天将满的周岁；今天就是生日时等于当前周岁。非生日或出生日期在未来为 null。 */
 export function nextAgeOf(e: Entry, today: Date): number | null {
   const age = ageOf(e, today);
