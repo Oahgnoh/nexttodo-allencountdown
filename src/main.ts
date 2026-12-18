@@ -12,7 +12,9 @@ import {
   diffDays,
   effectiveRepeat,
   isLunarEntry,
+  effectiveCustomOrder,
   loadEntries,
+  mergeCustomOrder,
   nextAgeOf,
   nextAnniversaryOf,
   normalizeBadge,
@@ -21,6 +23,9 @@ import {
   parseDate,
   removeEntry,
   saveEntry,
+  SORT_MODES,
+  sortedActiveEntries,
+  type SortMode,
   todayStart,
 } from "./model";
 import {
@@ -42,7 +47,18 @@ import { cap, el, ntEl } from "./dom";
 import { type FormSheet, showForm } from "./form";
 import { stampBadge } from "./badge";
 import { zodiacPill } from "./zodiac-badge";
-import { FILTERS, type Filter, loadPrefs, savedFilter, savedUseBadge, saveFilter } from "./prefs";
+import {
+  FILTERS,
+  type Filter,
+  loadPrefs,
+  savedCustomOrder,
+  savedFilter,
+  savedSort,
+  savedUseBadge,
+  saveCustomOrder,
+  saveFilter,
+  saveSort,
+} from "./prefs";
 import { installNeutralTokens } from "./neutral";
 
 installNeutralTokens();
@@ -56,6 +72,8 @@ let entries: Entry[] = [];
 /** 上次绘制时的数据签名（日期 + 条目内容）：数据事件/回前台重读后若没变化就不重绘，避免无谓重建与闪动。 */
 let entriesSignature: string | null = null;
 let filter: Filter = "all";
+/** 当前排序方式：缺省为时间正序（与旧版顺序一致），选择自定义时读取保存的拖动顺序。 */
+let sortMode: SortMode = "timeAsc";
 
 /** 当前正在查看详情的条目。 */
 let detail: Entry | null = null;
@@ -182,19 +200,12 @@ function nextOrder(): number {
   return entries.reduce((m, e) => Math.max(m, e.order), 0) + 1;
 }
 
-/** 分类筛选 + 置顶优先 + 临近优先（今天最前，其次即将到来，最后已过/累计）。 */
+/** 分类筛选 + 当前排序方式；置顶项始终独立成组排在最前，不与非置顶混排。 */
 function visibleEntries(today: Date): { entry: Entry; display: Display }[] {
   // 每条的展示数据只算一次，排序与渲染共用；归档项不进入主页列表，统一在设置页管理
-  return entries
-    .filter((e) => !e.archived && (filter === "all" || e.type === filter))
-    .map((e) => ({ entry: e, display: cardDisplayOf(e, today) }))
-    .sort((a, b) => {
-      const ap = a.entry.pinned;
-      const bp = b.entry.pinned;
-      if (ap !== bp) return ap ? -1 : 1;
-      if (a.display.sortValue !== b.display.sortValue) return a.display.sortValue - b.display.sortValue;
-      return a.entry.order - b.entry.order;
-    });
+  return sortedActiveEntries(entries, today, sortMode, savedCustomOrder()).filter(
+    ({ entry }) => filter === "all" || entry.type === filter,
+  );
 }
 
 function draw(opts: { keepScroll?: boolean; rebuild?: boolean } = {}) {
@@ -214,6 +225,7 @@ function draw(opts: { keepScroll?: boolean; rebuild?: boolean } = {}) {
     let root = opts.rebuild ? null : app.querySelector<HTMLElement>(".page:not(.page-modal)");
     if (!root) {
       root = el("div", "page");
+      root.classList.toggle("sort-custom", sortMode === "custom");
       root.append(filterBar(), listHost(), undoHost(), fab());
       app.replaceChildren(root);
     } else {
@@ -258,11 +270,25 @@ function animateListSwitch(dir: "next" | "prev") {
 
 /** 只刷新列表区域（分类切换、数据变化、保存删除后）；键盘焦点在卡片上时保持住。 */
 function updateList(root: ParentNode = app) {
+  // 列表被重建前先结束进行中的拖动，避免拖动状态留在已移除的节点上
+  if (drag) cancelDrag();
+  const pageRoot =
+    root instanceof HTMLElement && root.classList.contains("page")
+      ? root
+      : app.querySelector<HTMLElement>(".page:not(.page-modal)");
+  pageRoot?.classList.toggle("sort-custom", sortMode === "custom");
+  syncSortButton();
   const active = document.activeElement as HTMLElement | null;
   const focusedId = active?.classList.contains("card") ? active.dataset.id ?? null : null;
   // 保存后的程序化焦点（quiet-focus）在列表重绘时也要延续，避免宿主数据事件触发刷新后焦点框重新出现
   const quiet = Boolean(focusedId && active?.classList.contains("quiet-focus"));
-  root.querySelector<HTMLElement>(".list-host")?.replaceChildren(list(todayStart()));
+  const host = root.querySelector<HTMLElement>(".list-host");
+  if (host) {
+    const fresh = list(todayStart());
+    const old = host.querySelector(".list");
+    if (old) old.replaceWith(fresh);
+    else host.prepend(fresh);
+  }
   if (focusedId) focusById(focusedId, false, quiet);
 }
 
@@ -402,7 +428,76 @@ function filterBar(): HTMLElement {
     setListScroll(0);
   });
   wrap.append(seg);
+  const sortBtn = el("button", "sort-btn");
+  sortBtn.type = "button";
+  sortBtn.setAttribute("aria-haspopup", "menu");
+  sortBtn.addEventListener("click", () => void pickSort(sortBtn));
+  syncSortButton(sortBtn);
+  wrap.append(sortBtn);
   return wrap;
+}
+
+function sortLabel(mode: SortMode): string {
+  return mode === "custom" ? t("sortCustom") : mode === "timeDesc" ? t("sortTimeDesc") : t("sortTimeAsc");
+}
+
+/** 排序按钮：图标 + 当前排序文案（无障碍名称与悬停提示），自定义模式下高亮表示可直接拖动。 */
+function syncSortButton(btn?: HTMLElement | null) {
+  const target = btn ?? app.querySelector<HTMLElement>(".sort-btn");
+  if (!target) return;
+  target.replaceChildren(iconEl("arrow-up-down", 18));
+  const label = t("sortCurrent", { mode: sortLabel(sortMode) });
+  target.setAttribute("aria-label", label);
+  target.title = label;
+  target.classList.toggle("active", sortMode === "custom");
+}
+
+let sortMenuOpen = false;
+
+/** 排序菜单优先使用宿主的原生下拉菜单（nt.ui.choose）；旧宿主没有该接口时退化为点击循环切换。 */
+async function pickSort(btn: HTMLElement) {
+  if (sortMenuOpen || formSheet || detail) return;
+  const prev = sortMode;
+  let picked: string | null = null;
+  try {
+    if (typeof nt.ui?.choose === "function") {
+      sortMenuOpen = true;
+      picked = await nt.ui.choose(
+        SORT_MODES.map((mode) => ({ value: mode, label: sortLabel(mode) })),
+        { at: btn, value: prev },
+      );
+    } else {
+      picked = SORT_MODES[(SORT_MODES.indexOf(prev) + 1) % SORT_MODES.length];
+    }
+  } catch {
+    picked = null;
+  } finally {
+    sortMenuOpen = false;
+  }
+  if (!picked || picked === sortMode) return;
+  if (!(SORT_MODES as string[]).includes(picked)) return;
+  setSortMode(picked as SortMode);
+}
+
+/** 切换排序方式：首次进入自定义时用当前看到的顺序作为初始自定义顺序，切换瞬间列表不跳位。 */
+function setSortMode(mode: SortMode) {
+  if (mode === sortMode) return;
+  if (drag) cancelDrag();
+  if (mode === "custom" && !savedCustomOrder().length) {
+    const active = sortedActiveEntries(entries, todayStart(), sortMode, savedCustomOrder()).map((x) => x.entry.id);
+    const archived = entries
+      .filter((e) => e.archived)
+      .sort((a, b) => a.order - b.order || a.createdAt - b.createdAt)
+      .map((e) => e.id);
+    saveCustomOrder([...active, ...archived]);
+  }
+  sortMode = mode;
+  saveSort(mode);
+  listScroll = 0;
+  syncSortButton();
+  updateList();
+  animateListSwitch("next");
+  setListScroll(0);
 }
 
 function listHost(): HTMLElement {
@@ -415,8 +510,22 @@ function listHost(): HTMLElement {
     },
     { passive: true },
   );
-  host.append(list(todayStart()));
+  // 读屏播报区：键盘移动排序时告诉用户当前位置；列表重绘只替换 .list，节点一直保留
+  const live = el("p", "sr-only");
+  live.setAttribute("role", "status");
+  live.setAttribute("aria-live", "polite");
+  host.append(list(todayStart()), live);
   return host;
+}
+
+function announce(text: string) {
+  const live = app.querySelector<HTMLElement>(".list-host .sr-only");
+  if (!live) return;
+  // 先清空再写入，保证连续移动时读屏也会重复播报
+  live.textContent = "";
+  window.setTimeout(() => {
+    if (live.isConnected) live.textContent = text;
+  }, 30);
 }
 
 function list(today: Date): HTMLElement {
@@ -447,7 +556,7 @@ function list(today: Date): HTMLElement {
   const group = el("div", "cards");
   for (const { entry, display } of shown) group.append(card(entry, display, today));
   wrap.append(group);
-  wrap.append(el("p", "group-note longpress-hint", t("longPressHint")));
+  wrap.append(el("p", "group-note longpress-hint", t(sortMode === "custom" ? "dragHint" : "longPressHint")));
   return wrap;
 }
 
@@ -653,8 +762,214 @@ function card(entry: Entry, d: Display, today: Date): HTMLElement {
   });
 
   const wrap = el("div", "card-item" + (pinned ? " pinned-item" : ""));
+  if (pinned) wrap.dataset.color = normalizeColor(entry.color, entry.type);
   wrap.append(item, more);
+  if (sortMode === "custom") {
+    // 自定义排序：右侧常驻拖动手柄（桌面端取代悬停「更多」，长按 / 右键菜单仍可用）
+    const handle = el("button", "drag-handle");
+    handle.type = "button";
+    handle.setAttribute("aria-label", t("dragHandleFor", { name: entry.name }));
+    handle.setAttribute("aria-keyshortcuts", "ArrowUp ArrowDown");
+    handle.append(iconEl("grip-vertical", 18));
+    attachDrag(handle, wrap);
+    wrap.append(handle);
+  }
   return wrap;
+}
+
+/** ---------- 自定义排序：拖动右侧手柄调整顺序 ---------- */
+interface DragState {
+  item: HTMLElement;
+  handle: HTMLElement;
+  pointerId: number;
+  lastY: number;
+  changed: boolean;
+  raf: number;
+  host: HTMLElement | null;
+  pinned: boolean;
+  /** 拖拽期间挂在 window 上的移动 / 松手监听（换位会移动 DOM，指针捕获会丢失，所以不放手柄上）。 */
+  cleanup: () => void;
+}
+let drag: DragState | null = null;
+
+/** 同组卡片（置顶 / 非置顶各一组）：拖动只在组内换位，置顶与非置顶不会混排。 */
+function groupItems(item: HTMLElement, pinned: boolean): HTMLElement[] {
+  const cards = item.parentElement;
+  if (!cards) return [];
+  return Array.from(cards.children).filter(
+    (node): node is HTMLElement =>
+      node instanceof HTMLElement && node.classList.contains("card-item") && node.classList.contains("pinned-item") === pinned,
+  );
+}
+
+/** 换位时用 FLIP 位移动画让其余卡片平滑让位，拖动项不瞬移。 */
+function moveWithFlip(item: HTMLElement, pinned: boolean, move: () => void) {
+  const before = groupItems(item, pinned).map((node) => [node, node.getBoundingClientRect().top] as const);
+  move();
+  for (const [node, top] of before) {
+    if (!node.isConnected) continue;
+    const dy = top - node.getBoundingClientRect().top;
+    if (Math.abs(dy) > 0.5 && typeof node.animate === "function") {
+      node.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], {
+        duration: 180,
+        easing: "cubic-bezier(0.2, 0.9, 0.25, 1)",
+      });
+    }
+  }
+}
+
+/** 指针经过相邻卡片中线时交换位置；到达组首 / 组尾即停住，不会越到另一组。 */
+function reorderAt(y: number) {
+  const d = drag;
+  if (!d) return;
+  const others = groupItems(d.item, d.pinned).filter((node) => node !== d.item);
+  for (const other of others) {
+    if (!other.isConnected) continue;
+    const rect = other.getBoundingClientRect();
+    const mid = rect.top + rect.height / 2;
+    const follows = Boolean(d.item.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING);
+    if (follows && y > mid) {
+      moveWithFlip(d.item, d.pinned, () => other.after(d.item));
+      d.changed = true;
+      break;
+    }
+    if (!follows && y < mid) {
+      moveWithFlip(d.item, d.pinned, () => other.before(d.item));
+      d.changed = true;
+      break;
+    }
+  }
+}
+
+/** 拖到列表上下边缘附近时自动滚动列表，长列表也能拖到屏幕外。 */
+function dragFrame() {
+  const d = drag;
+  if (!d) return;
+  if (!d.item.isConnected) {
+    cancelDrag();
+    return;
+  }
+  const host = d.host;
+  if (host) {
+    const rect = host.getBoundingClientRect();
+    const edge = 56;
+    let dy = 0;
+    if (d.lastY < rect.top + edge) dy = -Math.min(16, Math.ceil((rect.top + edge - d.lastY) / 4));
+    else if (d.lastY > rect.bottom - edge) dy = Math.min(16, Math.ceil((d.lastY - (rect.bottom - edge)) / 4));
+    if (dy) {
+      const before = host.scrollTop;
+      host.scrollTop = before + dy;
+      if (host.scrollTop !== before) reorderAt(d.lastY);
+    }
+  }
+  d.raf = requestAnimationFrame(dragFrame);
+}
+
+/** 把当前 DOM 顺序合回完整的自定义顺序并保存（被筛选隐藏的条目保持原位）。 */
+function commitCustomOrder() {
+  const cards = app.querySelector<HTMLElement>(".list .cards");
+  if (!cards) return;
+  const visible = Array.from(cards.querySelectorAll<HTMLElement>(".card-item > .card"))
+    .map((card) => card.dataset.id)
+    .filter((id): id is string => Boolean(id));
+  saveCustomOrder(mergeCustomOrder(effectiveCustomOrder(entries, savedCustomOrder()), visible));
+}
+
+function finishDragVisual(d: DragState) {
+  cancelAnimationFrame(d.raf);
+  d.cleanup();
+  d.item.classList.remove("dragging");
+  d.item.closest(".list")?.classList.remove("is-sorting");
+}
+
+function endDrag(commit: boolean) {
+  const d = drag;
+  if (!d) return;
+  drag = null;
+  finishDragVisual(d);
+  if (!commit) return;
+  commitCustomOrder();
+  announce(t("movedTo", { n: groupItems(d.item, d.pinned).indexOf(d.item) + 1 }));
+}
+
+function cancelDrag() {
+  const d = drag;
+  if (!d) return;
+  drag = null;
+  finishDragVisual(d);
+}
+
+function attachDrag(handle: HTMLButtonElement, item: HTMLElement) {
+  handle.addEventListener("pointerdown", (ev) => {
+    if (ev.pointerType === "mouse" && ev.button !== 0) return;
+    if (drag) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    item.classList.remove("pressing");
+    // 换位时被拖动节点会在 DOM 中移动，浏览器随即释放指针捕获；
+    // 因此监听挂在 window 捕获阶段，手指 / 鼠标移出卡片、节点换位后依然持续收到事件
+    const onMove = (e: PointerEvent) => {
+      const d = drag;
+      if (!d || e.pointerId !== d.pointerId) return;
+      e.preventDefault();
+      d.lastY = e.clientY;
+      reorderAt(e.clientY);
+    };
+    const onUp = (e: PointerEvent) => {
+      const d = drag;
+      if (!d || e.pointerId !== d.pointerId) return;
+      endDrag(d.changed);
+    };
+    const onCancel = (e: PointerEvent) => {
+      const d = drag;
+      if (!d || e.pointerId !== d.pointerId) return;
+      endDrag(false);
+    };
+    const cleanup = () => {
+      window.removeEventListener("pointermove", onMove, true);
+      window.removeEventListener("pointerup", onUp, true);
+      window.removeEventListener("pointercancel", onCancel, true);
+    };
+    window.addEventListener("pointermove", onMove, { capture: true, passive: false });
+    window.addEventListener("pointerup", onUp, true);
+    window.addEventListener("pointercancel", onCancel, true);
+    drag = {
+      item,
+      handle,
+      pointerId: ev.pointerId,
+      lastY: ev.clientY,
+      changed: false,
+      raf: 0,
+      host: item.closest<HTMLElement>(".list-host"),
+      pinned: item.classList.contains("pinned-item"),
+      cleanup,
+    };
+    item.classList.add("dragging");
+    item.closest(".list")?.classList.add("is-sorting");
+    drag.raf = requestAnimationFrame(dragFrame);
+    try {
+      void nt.device?.vibrate?.(8)?.catch?.(() => {});
+    } catch {}
+  });
+  // 键盘排序：焦点在手柄上按 ↑ ↓ 在同组内移动一位，并保存自定义顺序
+  handle.addEventListener("keydown", (ev) => {
+    if (ev.key !== "ArrowUp" && ev.key !== "ArrowDown") return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    const pinned = item.classList.contains("pinned-item");
+    const siblings = groupItems(item, pinned);
+    const index = siblings.indexOf(item);
+    const target = siblings[ev.key === "ArrowUp" ? index - 1 : index + 1];
+    if (!target) return;
+    moveWithFlip(item, pinned, () => {
+      if (ev.key === "ArrowUp") target.before(item);
+      else target.after(item);
+    });
+    commitCustomOrder();
+    announce(t("movedTo", { n: groupItems(item, pinned).indexOf(item) + 1 }));
+    handle.focus({ preventScroll: true });
+  });
+  handle.addEventListener("click", (ev) => ev.stopPropagation());
 }
 
 function fab(): HTMLElement {
@@ -722,6 +1037,12 @@ document.addEventListener(
 );
 document.addEventListener("keydown", (ev) => {
   if (ev.key !== "Escape") return;
+  if (drag) {
+    ev.preventDefault();
+    cancelDrag();
+    updateList();
+    return;
+  }
   if (closeActions) closeActions();
   else if (formSheet) formSheet.close();
   else if (detail) closeDetail();
@@ -1323,8 +1644,9 @@ async function runReload(opts: { keepScroll?: boolean }): Promise<boolean> {
   let ok = true;
   try {
     await loadPrefs();
+    sortMode = savedSort();
     const next = await loadEntries();
-    const sig = `${dateStr(todayStart())}|${savedUseBadge()}|${JSON.stringify(next)}`;
+    const sig = `${dateStr(todayStart())}|${savedUseBadge()}|${sortMode}|${savedCustomOrder().join(",")}|${JSON.stringify(next)}`;
     entries = next;
     if (detail) {
       const found = entries.find((x) => x.id === detail!.id);
@@ -1429,6 +1751,7 @@ nt.on("context", () => {
 async function start(attempt = 0) {
   await loadPrefs();
   filter = savedFilter();
+  sortMode = savedSort();
   const ok = await reload();
   if (!ok && attempt < 2) {
     // 启动瞬间存储偶发不可用（例如刚从上一次后台清理中恢复）：先画出界面骨架再重试

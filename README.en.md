@@ -10,6 +10,7 @@ Main features:
 - **Zodiac badge**: birthdays automatically show a zodiac pill in the sign's own colour on pinned cards and the detail page, hidden together with the Use badges switch.
 - **Lunar calendar**: birthdays and yearly anniversaries can follow the lunar calendar (leap months included); both Gregorian and lunar dates use scroll wheels and ages / anniversaries are computed on the lunar calendar.
 - **Manage**: browse by All / Anniversary / Countdown / Birthday, pin up to 3, edit, archive and delete; undo within 6 seconds after deleting or archiving.
+- **Sort**: switch between Custom, Time ascending and Time descending from the button beside the category bar; in Custom, drag the handle on each card (or press ↑ ↓ on it) to reorder and the order is remembered. Pinned and unpinned dates always stay in separate groups, and the order applies to the Up next panel and the All list too.
 - **Style**: pick from 60 line icons, 10 colours (including black & white) and circle / rounded-square shapes; follows the host's light / dark theme automatically.
 - **More**: tap a card for details, tap New to add; archived items live in the plugin's Settings page with batch delete.
 - **Up next panel**: the top of Up next shows the 3 nearest upcoming days, switchable between a hairline list and horizontal pills in plugin Settings; tap All to see every day.

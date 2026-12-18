@@ -531,8 +531,29 @@ export function anniversaryYearsOf(e: Entry, today: Date): number | null {
   return years !== null && years >= 1 ? years : null;
 }
 
-/** 未归档条目的排序数据：置顶优先，其次按临近程度；倒计时模式的纪念日按距下一次周年的天数排。 */
-function orderedRows(entries: Entry[], today: Date): { entry: Entry; display: Display; sort: number; upcoming: boolean }[] {
+/** 列表排序方式：自定义（拖动保存的顺序）、时间正序（今天 → 即将到来由近到远 → 已过由近到远）、时间倒序（正序的反向）。 */
+export type SortMode = "custom" | "timeAsc" | "timeDesc";
+export const SORT_MODES: SortMode[] = ["custom", "timeAsc", "timeDesc"];
+
+/** 自定义顺序的排位：列表里没有记录的新条目排在已有条目之后，再按创建序号兜底。 */
+function customCompare(a: Entry, b: Entry, rank: Map<string, number>): number {
+  const ra = rank.get(a.id);
+  const rb = rank.get(b.id);
+  if (ra !== undefined && rb !== undefined) {
+    if (ra !== rb) return ra - rb;
+  } else if (ra !== undefined) return -1;
+  else if (rb !== undefined) return 1;
+  return a.order - b.order || a.createdAt - b.createdAt;
+}
+
+/** 未归档条目的排序数据：置顶优先，其次按排序方式；倒计时模式的纪念日按距下一次周年的天数排。 */
+function orderedRows(
+  entries: Entry[],
+  today: Date,
+  mode: SortMode = "timeAsc",
+  customOrder: string[] = [],
+): { entry: Entry; display: Display; sort: number; upcoming: boolean }[] {
+  const rank = mode === "custom" ? new Map(customOrder.map((id, i) => [id, i])) : null;
   return entries
     .filter((e) => !e.archived)
     .map((e) => {
@@ -546,23 +567,72 @@ function orderedRows(entries: Entry[], today: Date): { entry: Entry; display: Di
       return { entry: e, display, sort, upcoming: sort < PAST_BASE };
     })
     .sort((a, b) => {
+      // 置顶与非置顶永远分组：置顶组始终在前，任何排序方式都不能把两组混排
       if (a.entry.pinned !== b.entry.pinned) return a.entry.pinned ? -1 : 1;
-      if (a.sort !== b.sort) return a.sort - b.sort;
-      return a.entry.order - b.entry.order;
+      if (rank) return customCompare(a.entry, b.entry, rank);
+      if (a.sort !== b.sort) return mode === "timeDesc" ? b.sort - a.sort : a.sort - b.sort;
+      return a.entry.order - b.entry.order || a.entry.createdAt - b.entry.createdAt;
     });
 }
 
-/** 未归档条目按与主页一致的顺序排好（置顶优先，其次临近优先），附带展示数据。 */
-export function sortedActiveEntries(entries: Entry[], today: Date): { entry: Entry; display: Display }[] {
-  return orderedRows(entries, today).map(({ entry, display }) => ({ entry, display }));
+/** 未归档条目按主页当前排序方式排好（置顶优先），附带展示数据。 */
+export function sortedActiveEntries(
+  entries: Entry[],
+  today: Date,
+  mode: SortMode = "timeAsc",
+  customOrder: string[] = [],
+): { entry: Entry; display: Display }[] {
+  return orderedRows(entries, today, mode, customOrder).map(({ entry, display }) => ({ entry, display }));
 }
 
-/** “接下来”面板用的即将到来条目：只取今天及以后（不含已过 / 累计），按临近排序，可限制条数。 */
-export function upcomingEntries(entries: Entry[], today: Date, limit?: number): { entry: Entry; display: Display }[] {
-  const list = orderedRows(entries, today)
+/** “接下来”面板用的即将到来条目：只取今天及以后（不含已过 / 累计），跟随主页排序，可限制条数。 */
+export function upcomingEntries(
+  entries: Entry[],
+  today: Date,
+  limit?: number,
+  mode: SortMode = "timeAsc",
+  customOrder: string[] = [],
+): { entry: Entry; display: Display }[] {
+  const list = orderedRows(entries, today, mode, customOrder)
     .filter((x) => x.upcoming)
     .map(({ entry, display }) => ({ entry, display }));
   return limit === undefined ? list : list.slice(0, limit);
+}
+
+/**
+ * 把已保存的自定义顺序规整为当前所有条目的完整顺序：保留有效顺序、丢掉已删除的 id，
+ * 新条目按创建序号排在末尾。删除后撤销恢复的条目只要 id 还在原来的数组里，就能回到原位。
+ */
+export function effectiveCustomOrder(entries: Entry[], saved: string[]): string[] {
+  const known = new Set(entries.map((e) => e.id));
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const id of saved) {
+    if (known.has(id) && !seen.has(id)) {
+      out.push(id);
+      seen.add(id);
+    }
+  }
+  entries
+    .filter((e) => !seen.has(e.id))
+    .sort((a, b) => a.order - b.order || a.createdAt - b.createdAt)
+    .forEach((e) => out.push(e.id));
+  return out;
+}
+
+/**
+ * 把界面里看到的新顺序合回完整的自定义顺序：只替换可见条目原来占据的槽位，
+ * 被当前分类筛选隐藏的条目保持原位，避免在某个分类里拖动后打乱其他分类的相对顺序。
+ */
+export function mergeCustomOrder(base: string[], visibleOrder: string[]): string[] {
+  const visible = new Set(visibleOrder);
+  const next = base.slice();
+  let i = 0;
+  for (let j = 0; j < next.length && i < visibleOrder.length; j++) {
+    if (visible.has(next[j])) next[j] = visibleOrder[i++];
+  }
+  while (i < visibleOrder.length) next.push(visibleOrder[i++]);
+  return next;
 }
 
 /** 下一次生日当天将满的周岁；今天就是生日时等于当前周岁。非生日或出生日期在未来为 null。 */

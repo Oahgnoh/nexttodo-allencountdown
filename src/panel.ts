@@ -16,7 +16,7 @@ import { daysEl } from "./days";
 import { iconEl, normalizeIcon } from "./icons";
 import { syncContext } from "./env";
 import { el } from "./dom";
-import { loadPrefs, savedPanelStyle } from "./prefs";
+import { loadPrefs, savedCustomOrder, savedPanelStyle, savedSort } from "./prefs";
 import { installNeutralTokens } from "./neutral";
 
 installNeutralTokens();
@@ -109,7 +109,7 @@ function syncPillsFade() {
 }
 
 function draw() {
-  const items = upcomingEntries(entries, todayStart(), LIMIT);
+  const items = upcomingEntries(entries, todayStart(), LIMIT, savedSort(), savedCustomOrder());
   if (!items.length) {
     // 没有即将到来的日子时整块隐藏，宿主按内容高度会让面板完全收起
     document.documentElement.style.display = "none";
@@ -132,12 +132,14 @@ function draw() {
 
 async function reload(force = false) {
   try {
+    // 每次刷新都重读偏好：主页里切换排序后，面板随之按同一顺序展示
+    await loadPrefs();
     entries = await loadEntries();
   } catch (err) {
     console.warn("[countdown] 面板读取数据失败", err);
     return;
   }
-  const sig = `${dateStr(todayStart())}|${lang()}|${savedPanelStyle()}|${JSON.stringify(entries)}`;
+  const sig = `${dateStr(todayStart())}|${lang()}|${savedPanelStyle()}|${savedSort()}|${savedCustomOrder().join(",")}|${JSON.stringify(entries)}`;
   if (!force && sig === signature) return;
   signature = sig;
   draw();

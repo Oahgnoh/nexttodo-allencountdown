@@ -16,6 +16,7 @@ import { iconEl, normalizeIcon } from "./icons";
 import { syncContext } from "./env";
 import { el, ntEl } from "./dom";
 import { installNeutralTokens } from "./neutral";
+import { loadPrefs, savedCustomOrder, savedSort } from "./prefs";
 
 installNeutralTokens();
 
@@ -26,7 +27,7 @@ let signature: string | null = null;
 
 
 function draw() {
-  const items = sortedActiveEntries(entries, todayStart());
+  const items = sortedActiveEntries(entries, todayStart(), savedSort(), savedCustomOrder());
   if (!items.length) {
     const wrap = el("div", "dialog-page dialog-empty");
     const empty = ntEl("nt-empty");
@@ -64,12 +65,13 @@ function draw() {
 
 async function reload(force = false) {
   try {
+    await loadPrefs();
     entries = await loadEntries();
   } catch (err) {
     console.warn("[countdown] 全部列表读取数据失败", err);
     return;
   }
-  const sig = `${dateStr(todayStart())}|${lang()}|${JSON.stringify(entries)}`;
+  const sig = `${dateStr(todayStart())}|${lang()}|${savedSort()}|${savedCustomOrder().join(",")}|${JSON.stringify(entries)}`;
   if (!force && sig === signature) return;
   signature = sig;
   draw();

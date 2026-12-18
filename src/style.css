@@ -54,16 +54,20 @@ body {
   flex: none;
   display: flex;
   justify-content: center;
+  align-items: center;
+  /* 分段控件与排序按钮作为一组居中，间距 8px；窄屏优先压缩分段控件而不是让按钮溢出 */
+  gap: 8px;
   width: 100%;
   margin-bottom: 0;
   padding: 12px var(--nt-card-margin, var(--nt-space));
   background: transparent;
 }
 
-/* 分段控件按内容自适应宽度并居中：无论宿主组件内部是等分还是内容宽度，都不会在一侧留下空白 */
+/* 分段控件按内容自适应宽度并居中：空间不够时允许收缩，避免把排序按钮挤出屏幕 */
 .filter-seg {
   flex: 0 1 auto;
   width: auto;
+  min-width: 0;
   max-width: 100%;
 }
 
@@ -2158,4 +2162,168 @@ html[data-scheme="dark"] .picker-overlay {
 
 .detail-hero-tags .zodiac-pill {
   margin-top: 0;
+}
+
+
+/* ---------- 排序按钮（分类栏右侧，与宿主设置齿轮下方对齐） ---------- */
+.sort-btn {
+  position: relative;
+  flex: none;
+  z-index: 1;
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0.5px solid var(--nt-outline-variant);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--nt-surface, var(--nt-group)) 72%, transparent);
+  color: var(--nt-text-variant);
+  -webkit-backdrop-filter: var(--nt-card-backdrop, none);
+  backdrop-filter: var(--nt-card-backdrop, none);
+  -webkit-appearance: none;
+  appearance: none;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+
+/* 视觉 36px，热区扩到 44px，满足触控目标尺寸 */
+.sort-btn::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+}
+
+.sort-btn:active {
+  background: var(--nt-press);
+  color: var(--nt-text);
+}
+
+@media (hover: hover) {
+  .sort-btn:hover {
+    background: var(--nt-press);
+    color: var(--nt-text);
+  }
+}
+
+.sort-btn:focus-visible {
+  outline: 2px solid var(--nt-primary);
+  outline-offset: 2px;
+}
+
+/* 自定义排序生效时高亮，提示当前可直接拖动卡片 */
+.sort-btn.active {
+  color: var(--nt-primary);
+  border-color: color-mix(in srgb, var(--nt-primary) 42%, transparent);
+  background: color-mix(in srgb, var(--nt-primary) 12%, var(--nt-surface, var(--nt-group)));
+}
+
+/* ---------- 自定义排序：拖动手柄 ---------- */
+/* 自定义模式下右侧留给手柄，悬停「更多」让位；长按 / 右键菜单仍然可用 */
+.page.sort-custom .card {
+  padding-right: 48px;
+}
+
+.page.sort-custom .card-more {
+  display: none;
+}
+
+.drag-handle {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  z-index: 3;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--nt-text-variant);
+  cursor: grab;
+  touch-action: none;
+  -webkit-appearance: none;
+  appearance: none;
+  transform: translateY(-50%);
+  transition: background 0.15s, color 0.15s;
+  -webkit-touch-callout: none;
+}
+
+.drag-handle:active {
+  cursor: grabbing;
+  background: var(--nt-press);
+  color: var(--nt-text);
+}
+
+@media (hover: hover) {
+  .drag-handle:hover {
+    background: var(--nt-press);
+    color: var(--nt-text);
+  }
+}
+
+.drag-handle:focus-visible {
+  outline: 2px solid var(--nt-primary);
+  outline-offset: -4px;
+}
+
+/* 置顶卡上的手柄跟随卡面浅色前景，保证深色 / 彩色底上的对比 */
+.card-item.pinned-item .drag-handle {
+  color: color-mix(in srgb, var(--entry-fg, var(--nt-surface, var(--nt-group))) 80%, transparent);
+}
+
+.card-item.pinned-item .drag-handle:active,
+.card-item.pinned-item .drag-handle:hover {
+  background: color-mix(in srgb, var(--entry-fg, var(--nt-surface, var(--nt-group))) 20%, transparent);
+  color: var(--entry-fg, var(--nt-surface, var(--nt-group)));
+}
+
+.card-item.pinned-item .drag-handle:focus-visible {
+  outline-color: var(--entry-fg, var(--nt-surface, var(--nt-group)));
+}
+
+/* 正在拖动的卡片抬升一层；动画只做位移动画，阴影跟随卡片本身 */
+.card-item.dragging {
+  z-index: 5;
+}
+
+.card-item.dragging .drag-handle,
+.card-item.dragging .drag-handle:active {
+  cursor: grabbing;
+  background: color-mix(in srgb, var(--nt-text) 8%, transparent);
+  color: var(--nt-text);
+}
+
+.card-item.pinned-item.dragging .drag-handle {
+  background: color-mix(in srgb, var(--entry-fg, var(--nt-surface, var(--nt-group))) 24%, transparent);
+  color: var(--entry-fg, var(--nt-surface, var(--nt-group)));
+}
+
+.card-item:not(.pinned-item).dragging .card {
+  background: var(--nt-group);
+  box-shadow: 0 12px 26px -14px color-mix(in srgb, var(--nt-text) 38%, transparent);
+}
+
+.card-item.pinned-item.dragging .card {
+  box-shadow:
+    0 16px 32px -16px color-mix(in srgb, var(--entry-color, var(--nt-chart-2)) 58%, transparent),
+    0 6px 16px -8px color-mix(in srgb, var(--nt-text) 24%, transparent);
+}
+
+/* 读屏专用文本 */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
 }

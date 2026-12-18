@@ -254,6 +254,33 @@ export default async function runModelTests(m, i18n, lunar, entryDate, zodiac) {
     eq(m.upcomingEntries(list, today, 3).map((x) => x.entry.id), ["pin", "today", "a"], "面板最多 3 条");
     eq(m.sortedActiveEntries(list, today).map((x) => x.entry.id), ["pin", "today", "a", "b", "ann", "past"], "全部列表含已过，顺序同主页");
     eq(m.upcomingEntries([full("x", "countdown", "2026-01-01")], today), [], "只有已过条目时面板为空");
+    // 排序方式：时间倒序 / 自定义（置顶始终独立成组）/ 面板跟随
+    eq(m.sortedActiveEntries(list, today, "timeDesc").map((x) => x.entry.id), ["pin", "past", "ann", "b", "a", "today"], "时间倒序：组内顺序反向，置顶仍最前");
+    eq(
+      m.sortedActiveEntries(list, today, "custom", ["past", "ann", "a", "b", "today", "pin"]).map((x) => x.entry.id),
+      ["pin", "past", "ann", "a", "b", "today"],
+      "自定义排序：置顶项与非置顶不混排，组内按保存顺序",
+    );
+    eq(
+      m.sortedActiveEntries(list, today, "custom", []).map((x) => x.entry.id),
+      ["pin", "past", "a", "today", "ann", "b"],
+      "未保存自定义顺序时退回创建顺序，置顶仍最前",
+    );
+    eq(m.upcomingEntries(list, today, undefined, "timeDesc").map((x) => x.entry.id), ["pin", "ann", "b", "a", "today"], "接下来面板跟随时间倒序");
+    eq(m.upcomingEntries(list, today, 3, "timeDesc").map((x) => x.entry.id), ["pin", "ann", "b"], "面板倒序后仍最多 3 条");
+    eq(
+      m.upcomingEntries(list, today, undefined, "custom", ["b", "ann", "pin", "today", "a"]).map((x) => x.entry.id),
+      ["pin", "b", "ann", "today", "a"],
+      "接下来面板跟随自定义顺序（置顶在前）",
+    );
+    eq(
+      Array.from(m.effectiveCustomOrder(list, ["gone", "a"])),
+      ["a", "past", "arch", "today", "ann", "b", "pin"],
+      "自定义顺序规整：丢弃失效 id，新条目按创建顺序补在末尾",
+    );
+    eq(Array.from(m.mergeCustomOrder(["a", "b", "c", "d", "e"], ["c", "a", "e"])), ["c", "b", "a", "d", "e"], "可见条目新顺序合回完整顺序：隐藏条目保持原位");
+    eq(Array.from(m.mergeCustomOrder(["a", "b"], ["a", "b"])), ["a", "b"], "顺序未变时合并结果不变");
+    eq(m.SORT_MODES.join(","), "custom,timeAsc,timeDesc", "三种排序方式");
   }
 
   // saveEntry 对宿主瞬时写入失败的幂等重试
