@@ -180,6 +180,7 @@ const DICT: Record<string, Pair> = {
   // 设置页：归档管理与批量删除
   settingsTitle: ["设置", "Settings"],
   useBadge: ["使用徽章", "Use badges"],
+  badgeTitle: ["徽章", "Badges"],
   useBadgeSub: ["在置顶卡片和详情页显示周岁 / 周年徽章", "Show age or anniversary badges on pinned cards and details"],
   deleteConfirm: ["确定删除「{name}」？删除后 6 秒内可撤销。", "Delete “{name}”? You can undo within 6 seconds."],
   batchDeleteConfirm: ["确定删除选中的 {n} 个日子？删除后 6 秒内可撤销。", "Delete the {n} selected dates? You can undo within 6 seconds."],
@@ -214,8 +215,8 @@ const DICT: Record<string, Pair> = {
   panelToYears: ["距 {n} 周年", "To year {n}"],
   panelStyle: ["「接下来」面板", "“Next” panel"],
   panelStyleSub: ["显示在「接下来」顶部，只列即将到来的 3 个日子；可在插件页里单独关闭", "Shown above “Next” with the 3 upcoming dates; each device can turn it off in the plugin page"],
-  panelStyleList: ["细线清单", "List"],
-  panelStylePills: ["胶囊横滑", "Pills"],
+  panelStyleList: ["列表", "List"],
+  panelStylePills: ["胶囊", "Pills"],
   panelStyleLabel: ["显示样式", "Style"],
   // 新建/编辑页的实时摘要  previewUntil: ["还有 {n} 天", "{n} days left"],
   previewSince: ["已经 {n} 天", "{n} days so far"],

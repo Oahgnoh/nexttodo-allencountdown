@@ -198,6 +198,7 @@ function sectionHead(title: string, count?: number): HTMLElement {
 /** 顶部开关：是否使用周岁 / 周年徽章（关闭后按旧版文字方式显示）。 */
 function badgeSection(): HTMLElement {
   const section = el("section", "settings-section");
+  section.append(sectionHead(t("badgeTitle")));
   const card = el("div", "settings-card");
   const row = el("label", "settings-switch-row");
   const main = el("div", "settings-switch-main");
@@ -481,8 +482,8 @@ function draw() {
   selectionSync = null;
   const scrollY = window.scrollY;
   const page = el("div", "settings-page");
-  page.append(badgeSection());
   page.append(panelSection());
+  page.append(badgeSection());
   page.append(backupSection());
   page.append(archiveSection());
   page.append(batchSection());
