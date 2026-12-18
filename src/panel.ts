@@ -12,6 +12,7 @@ import {
   upcomingEntries,
 } from "./model";
 import { dayUnit, displayCaption, lang, t } from "./i18n";
+import { daysEl } from "./days";
 import { iconEl, normalizeIcon } from "./icons";
 import { syncContext } from "./env";
 import { el } from "./dom";
@@ -24,15 +25,6 @@ const LIMIT = 3;
 let entries: Entry[] = [];
 let signature: string | null = null;
 
-function daysEl(d: Display): HTMLElement {
-  const box = el("span", "days");
-  if (!d.number) {
-    box.append(el("span", "days-today", t("today")));
-    return box;
-  }
-  box.append(el("b", undefined, d.number), el("span", "days-unit", dayUnit(d.number)));
-  return box;
-}
 
 function header(): HTMLElement {
   const head = el("div", "panel-head");

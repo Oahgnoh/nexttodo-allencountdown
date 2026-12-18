@@ -1,6 +1,15 @@
 /** 数据模型、本地日期计算与 nt.storage 读写。 */
 
 import { normalizeIcon } from "./icons";
+import {
+  LUNAR_MAX_YEAR,
+  LUNAR_MIN_YEAR,
+  type LunarDate,
+  lunarDaysOf,
+  lunarLeapMonth,
+  lunarToSolar,
+  solarToLunar,
+} from "./lunar";
 
 export type EntryType = "anniversary" | "countdown" | "birthday";
 export type Repeat = "none" | "daily" | "weekly" | "monthly" | "yearly";
@@ -31,6 +40,8 @@ export interface Entry {
   pinned: boolean;
   archived: boolean;
   badge: BadgeTone;
+  /** 生日 / 每年纪念日可选按农历重复：存农历月日与是否闰月，date 存起始公历日期（对应的农历年由它得出）。 */
+  lunar: LunarDate | null;
   order: number;
   createdAt: number;
 }
@@ -77,6 +88,11 @@ function migrate(e: Entry): Entry {
       : e.type === "anniversary"
         ? e.repeat === "yearly" ? "yearly" : "none"
         : normalizeRepeat(e.repeat);
+  const date = isValidDate(e.date) ? e.date : dateStr(today);
+  // 农历只对每年重复的生日与纪念日有意义
+  const lunar = repeat === "yearly" && (e.type === "birthday" || e.type === "anniversary")
+    ? normalizeLunar(e.lunar, parseDate(date))
+    : null;
   return {
     id: e.id,
     type: e.type,
@@ -86,13 +102,14 @@ function migrate(e: Entry): Entry {
     name: e.name,
     note: typeof e.note === "string" ? e.note : "",
     // 旧数据或损坏数据兜底为今天，避免出现 NaN / 1900 年
-    date: isValidDate(e.date) ? e.date : dateStr(today),
+    date,
     repeat,
     // 倒计时（距下一次周年）只对每年重复的纪念日有意义，其余一律归正计时
     timing: e.type === "anniversary" && repeat === "yearly" && e.timing === "down" ? "down" : "up",
     pinned: e.pinned === true,
     archived: e.archived === true,
     badge: normalizeBadge(e.badge),
+    lunar,
     order: typeof e.order === "number" ? e.order : 0,
     createdAt: typeof e.createdAt === "number" ? e.createdAt : Date.now(),
   };
@@ -102,8 +119,25 @@ function normalizeRepeat(r: unknown): Repeat {
   return r === "daily" || r === "weekly" || r === "monthly" || r === "yearly" || r === "none" ? r : "none";
 }
 
-/** 存储格式版本：v5 增加备注 note 与归档 archived；v6 增加徽章配色 badge（旧数据缺省为白瓷）。 */
-export const ENTRY_SCHEMA = 6;
+/** 农历字段校验与兜底：月 1–12、日 1–30；所选年份没有该闰月时退回平月，小月没有三十时取廿九。 */
+function normalizeLunar(raw: unknown, base: Date): LunarDate | null {
+  if (!raw || typeof raw !== "object") return null;
+  const o = raw as Record<string, unknown>;
+  const month = o.month;
+  const day = o.day;
+  if (typeof month !== "number" || typeof day !== "number" || !Number.isInteger(month) || !Number.isInteger(day)) return null;
+  if (month < 1 || month > 12 || day < 1 || day > 30) return null;
+  const l = solarToLunar(base);
+  if (!l) return null;
+  let leap = o.leap === true;
+  if (leap && lunarLeapMonth(l.year) !== month) leap = false;
+  const maxDay = leap ? lunarDaysOf(l.year, month, true) : lunarDaysOf(l.year, month, false);
+  if (!maxDay) return null;
+  return { month, day: Math.min(day, maxDay), leap };
+}
+
+/** 存储格式版本：v5 增加备注 note 与归档 archived；v6 增加徽章配色 badge；v7 增加农历重复 lunar。 */
+export const ENTRY_SCHEMA = 7;
 
 /** 写出存储时的字段清单集中在这里，避免 saveEntry 与 migrate 各维护一份。 */
 function toStored(e: Entry) {
@@ -122,6 +156,7 @@ function toStored(e: Entry) {
     pinned: e.pinned,
     archived: e.archived,
     badge: normalizeBadge(e.badge),
+    lunar: e.lunar ? { month: e.lunar.month, day: e.lunar.day, leap: e.lunar.leap } : null,
     order: e.order,
     createdAt: e.createdAt,
   };
@@ -214,6 +249,7 @@ export function newEntry(type: EntryType, order: number): Entry {
     pinned: false,
     archived: false,
     badge: "porcelain",
+    lunar: null,
     order,
     createdAt: Date.now(),
   };
@@ -272,6 +308,55 @@ export function addDays(day: Date, n: number): Date {
   return new Date(day.getFullYear(), day.getMonth(), day.getDate() + n);
 }
 
+/** 条目是否按农历重复（仅每年重复的生日与纪念日，且存了农历月日）。 */
+export function isLunarEntry(e: Entry): boolean {
+  if (!e.lunar) return false;
+  if (e.type === "birthday") return true;
+  return e.type === "anniversary" && e.repeat === "yearly";
+}
+
+/** 条目农历月日对应的公历日期（农历年 year）：该年没有所选的闰月时按平月，小月没有三十时取廿九。 */
+function lunarOccurrence(e: Entry, lunarYear: number): Date | null {
+  const l = e.lunar;
+  if (!l || lunarYear < LUNAR_MIN_YEAR || lunarYear > LUNAR_MAX_YEAR) return null;
+  const leap = l.leap && lunarLeapMonth(lunarYear) === l.month;
+  const maxDay = leap ? lunarDaysOf(lunarYear, l.month, true) : lunarDaysOf(lunarYear, l.month, false);
+  if (!maxDay) return null;
+  return lunarToSolar(lunarYear, l.month, Math.min(l.day, maxDay), leap);
+}
+
+/** 从 from 起 >= from 的下一次发生日；农历条目按农历月日换算到公历（不早于起始日）。 */
+function nextOccurrenceFrom(e: Entry, from: Date): Date {
+  const base = parseDate(e.date);
+  const repeat = effectiveRepeat(e);
+  if (!isLunarEntry(e) || repeat !== "yearly") return occurrenceOnOrAfter(base, repeat, from);
+  if (base.getTime() > from.getTime()) return base;
+  const fromL = solarToLunar(from);
+  const baseL = solarToLunar(base);
+  if (!fromL || !baseL) return occurrenceOnOrAfter(base, repeat, from);
+  let y = Math.max(fromL.year, baseL.year);
+  for (let i = 0; i < 3; i++) {
+    const occ = lunarOccurrence(e, y);
+    if (occ && occ.getTime() >= base.getTime() && occ.getTime() >= from.getTime()) return occ;
+    y += 1;
+  }
+  // 超出农历数据范围（2100 年后）时退回公历同月日，至少保证结果不早于 from
+  return occurrenceOnOrAfter(base, repeat, from);
+}
+
+/** 农历条目到 today 已满的整年数（周岁 / 周年）；起始日未到返回 null。 */
+function lunarFullYears(e: Entry, today: Date): number | null {
+  const base = parseDate(e.date);
+  if (base.getTime() > today.getTime()) return null;
+  const baseL = solarToLunar(base);
+  const todayL = solarToLunar(today);
+  if (!baseL || !todayL) return fullYears(base, today);
+  let years = todayL.year - baseL.year;
+  const occ = lunarOccurrence(e, todayL.year);
+  if (occ && occ.getTime() > today.getTime()) years -= 1;
+  return Math.max(0, years);
+}
+
 /** 返回 >= from（零点）的下一次发生日；none 直接返回原始日期。 */
 export function occurrenceOnOrAfter(base: Date, repeat: Repeat, from: Date): Date {
   const f = new Date(from.getFullYear(), from.getMonth(), from.getDate());
@@ -327,7 +412,8 @@ export function displayOf(e: Entry, today: Date): Display {
       const remaining = -accumulated;
       return { number: String(remaining), captionKey: "notYet", target: base, sortValue: remaining };
     }
-    const years = repeat === "yearly" ? fullYears(base, today) : 0;
+    const lunarYears = isLunarEntry(e) ? lunarFullYears(e, today) : null;
+    const years = repeat === "yearly" ? (lunarYears ?? fullYears(base, today)) : 0;
     const captionKey: Display["captionKey"] = years > 0 ? "years" : accumulated === 0 ? "today" : "accumulated";
     if (accumulated === 0) {
       return {
@@ -348,7 +434,7 @@ export function displayOf(e: Entry, today: Date): Display {
   }
 
   // countdown / birthday：都显示到目标日的剩余天数
-  const target = occurrenceOnOrAfter(base, repeat, today);
+  const target = nextOccurrenceFrom(e, today);
   const remaining = diffDays(today, target);
   if (repeat === "none" && remaining < 0) {
     const elapsed = -remaining;
@@ -396,6 +482,22 @@ export function nextAnniversaryOf(e: Entry, today: Date): NextAnniversary | null
   if (base.getTime() > today.getTime()) {
     return { years: 0, date: base, days: diffDays(today, base) };
   }
+  if (isLunarEntry(e)) {
+    const baseL = solarToLunar(base);
+    const todayL = solarToLunar(today);
+    if (baseL && todayL) {
+      let y = todayL.year;
+      let occ = lunarOccurrence(e, y);
+      if (occ && occ.getTime() === today.getTime() && y - baseL.year >= 1) {
+        return { years: y - baseL.year, date: today, days: 0 };
+      }
+      if (!occ || occ.getTime() <= today.getTime()) {
+        y += 1;
+        occ = lunarOccurrence(e, y);
+      }
+      if (occ) return { years: y - baseL.year, date: occ, days: diffDays(today, occ) };
+    }
+  }
   // 今天恰好是某一周年（不含起始日当天）：当天即第 N 周年
   const todayOrdinal = today.getFullYear() - base.getFullYear();
   const thisYear = sameMonthDay(today.getFullYear(), base.getMonth(), base.getDate());
@@ -416,8 +518,8 @@ export function ageOf(e: Entry, today: Date): number | null {
   if (e.type !== "birthday") return null;
   const base = parseDate(e.date);
   if (base.getTime() > today.getTime()) return null;
-  const age = fullYears(base, today);
-  return age >= 0 ? age : null;
+  const age = isLunarEntry(e) ? lunarFullYears(e, today) : fullYears(base, today);
+  return age !== null && age >= 0 ? age : null;
 }
 
 /** 纪念日已满的周年数（每年重复或非重复均按经过的整年计）。非纪念日、起始日未到或未满一年为 null。 */
@@ -425,8 +527,8 @@ export function anniversaryYearsOf(e: Entry, today: Date): number | null {
   if (e.type !== "anniversary") return null;
   const base = parseDate(e.date);
   if (base.getTime() > today.getTime()) return null;
-  const years = fullYears(base, today);
-  return years >= 1 ? years : null;
+  const years = isLunarEntry(e) ? lunarFullYears(e, today) : fullYears(base, today);
+  return years !== null && years >= 1 ? years : null;
 }
 
 /** 未归档条目的排序数据：置顶优先，其次按临近程度；倒计时模式的纪念日按距下一次周年的天数排。 */
@@ -467,6 +569,6 @@ export function upcomingEntries(entries: Entry[], today: Date, limit?: number): 
 export function nextAgeOf(e: Entry, today: Date): number | null {
   const age = ageOf(e, today);
   if (age === null) return null;
-  const next = occurrenceOnOrAfter(parseDate(e.date), "yearly", today);
+  const next = nextOccurrenceFrom(e, today);
   return diffDays(today, next) > 0 ? age + 1 : age;
 }

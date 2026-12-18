@@ -8,6 +8,7 @@ import {
   type Timing,
   ageOf,
   cardDisplayOf,
+  dateStr,
   defaultIcon,
   isValidDate,
   newEntry,
@@ -18,7 +19,30 @@ import {
   saveEntry,
   todayStart,
 } from "./model";
-import { formatFormDate, iconLabel, previewText, repeatLabel, t } from "./i18n";
+import {
+  LUNAR_MIN_YEAR,
+  type LunarDate,
+  lunarDaysOf,
+  lunarGanZhi,
+  lunarLeapMonth,
+  lunarToSolar,
+  solarToLunar,
+} from "./lunar";
+import {
+  formatFormDate,
+  iconLabel,
+  lang,
+  lunarDateWithYear,
+  lunarDayName,
+  lunarLabelWithYear,
+  lunarMonthName,
+  previewText,
+  repeatLabel,
+  solarDayOption,
+  solarMonthOption,
+  solarYearOption,
+  t,
+} from "./i18n";
 import { ENTRY_ICONS, iconEl, normalizeIcon } from "./icons";
 import { cap, el, ntEl } from "./dom";
 import { savedShape, saveShape } from "./prefs";
@@ -84,7 +108,7 @@ function onEnter(node: HTMLElement, fn: () => void) {
  */
 /** 表单可编辑字段的快照：用于判断用户是否改过内容，避免误关时静默丢失。 */
 function fieldKey(e: Entry): string {
-  return JSON.stringify([e.name, e.note, e.date, e.type, e.repeat, e.timing, e.icon, e.color, e.shape, e.badge]);
+  return JSON.stringify([e.name, e.note, e.date, e.lunar, e.type, e.repeat, e.timing, e.icon, e.color, e.shape, e.badge]);
 }
 
 export function showForm(opts: FormSheetOptions): FormSheet {
@@ -332,10 +356,15 @@ export function showForm(opts: FormSheetOptions): FormSheet {
     if (iconSheet.classList.contains("open")) closeIconSheet();
   });
   const onEscape = (ev: KeyboardEvent) => {
-    if (ev.key === "Escape" && iconSheet.classList.contains("open")) {
+    if (ev.key !== "Escape") return;
+    if (iconSheet.classList.contains("open")) {
       ev.preventDefault();
       ev.stopPropagation();
       closeIconSheet(true);
+    } else if (pickerOpen()) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      closePicker();
     }
   };
   document.addEventListener("keydown", onEscape, true);
@@ -356,10 +385,69 @@ export function showForm(opts: FormSheetOptions): FormSheet {
     return { row, val };
   };
 
-  const dateField = buildRow("date-row", "calendar", "date", formatFormDate(parseDate(draft.date)));
+  const canLunar = draft.type === "birthday" || draft.type === "anniversary";
+  const dateDisplay = () => {
+    if (canLunar && draft.lunar) {
+      const base = parseDate(draft.date);
+      const baseL = solarToLunar(base);
+      return lunarLabelWithYear(draft.lunar, baseL?.year ?? base.getFullYear());
+    }
+    return formatFormDate(parseDate(draft.date));
+  };
+  const dateField = buildRow("date-row", "calendar", "date", dateDisplay());
   const dateRow = dateField.row;
   const dateValue = dateField.val;
   dateRow.setAttribute("aria-haspopup", "dialog");
+
+  // ---- 历法切换（只对生日 / 纪念日开放）：公历与农历共用同一套滚轮弹窗 ----
+  let refreshRepeatRow: () => void = () => {};
+  let calendarSeg: (HTMLElement & { value: string }) | null = null;
+  if (canLunar) {
+    const calRow = ntEl("nt-row", "field-row calendar-row");
+    const calMain = el("span", "field-main");
+    const calIcon = el("span", "field-icon");
+    calIcon.append(iconEl("calendar", 20));
+    calMain.append(calIcon, el("span", "field-label", t("calendarSystem")));
+    const seg = ntEl("nt-segmented", "form-calendar-seg") as HTMLElement & { value: string };
+    for (const v of ["solar", "lunar"]) {
+      const opt = document.createElement("option");
+      opt.value = v;
+      opt.textContent = t(v === "lunar" ? "lunarCalendar" : "solarCalendar");
+      seg.append(opt);
+    }
+    seg.slot = "end";
+    seg.setAttribute("value", draft.lunar ? "lunar" : "solar");
+    calendarSeg = seg;
+    seg.addEventListener("change", () => {
+      const mode = seg.value === "lunar" ? "lunar" : "solar";
+      if (mode === "lunar") {
+        if (!draft.lunar) {
+          // 以当前公历日期对应的农历作为初始值，随后可在日期行里细调
+          const l = solarToLunar(parseDate(draft.date));
+          if (!l) {
+            seg.value = "solar";
+            return;
+          }
+          draft.lunar = { month: l.month, day: l.day, leap: l.leap };
+        }
+        // 农历只按年重复：纪念日若在「不重复」则改为每年
+        if (draft.type === "anniversary" && draft.repeat !== "yearly") draft.repeat = "yearly";
+      } else {
+        draft.lunar = null;
+      }
+      refreshRepeatRow();
+      if (pickerKind) closePicker();
+      dateValue.textContent = dateDisplay();
+      updateSummary();
+      if (!errDate.hidden) {
+        errDate.hidden = true;
+        errDate.textContent = "";
+      }
+    });
+    calRow.append(calMain, seg);
+    fields.append(calRow);
+  }
+  // 历法行排在日期行上方，先选历法再选日期
   fields.append(dateRow);
 
   // 生日 / 纪念日：卡片与详情页的周年徽章可选金属配色（香槟 / 冷银 / 蜜桃 / 白瓷）
@@ -399,37 +487,284 @@ export function showForm(opts: FormSheetOptions): FormSheet {
     fields.append(badgeRow);
   }
 
-  let dateBusy = false;
-  dateRow.addEventListener("click", async () => {
-    if (dateBusy) return;
-    if (iconSheet.classList.contains("open")) closeIconSheet();
-    dateBusy = true;
-    try {
-      const picked = await nt.ui.pickDate();
-      if (picked && isValidDate(picked)) {
-        draft.date = picked;
-        dateValue.textContent = formatFormDate(parseDate(picked));
-        updateSummary();
-        if (!errDate.hidden) {
-          errDate.hidden = true;
-          errDate.textContent = "";
-        }
-      }
-    } catch {
-      // 设备不支持或取消：保持原日期
-    } finally {
-      dateBusy = false;
+  // ---- 日期选择弹窗：公历与农历统一用三列滚轮（宿主 nt-wheel），样式一致不割裂 ----
+  interface LunarSel extends LunarDate {
+    year: number;
+  }
+  interface SolarSel {
+    year: number;
+    month: number;
+    day: number;
+  }
+  type PickerKind = "solar" | "lunar";
+  let pickerKind: PickerKind | null = null;
+  let lunarState: LunarSel | null = null;
+  let solarState: SolarSel | null = null;
+  const pickerOpen = () => pickerKind !== null;
+
+  const lunarMaxYear = () => Math.max(new Date().getFullYear(), solarToLunar(todayStart())?.year ?? 0);
+  const normalizeSel = (raw: LunarSel): LunarSel => {
+    const year = Math.min(Math.max(raw.year, LUNAR_MIN_YEAR), lunarMaxYear());
+    const month = Math.min(12, Math.max(1, raw.month));
+    let leap = raw.leap && lunarLeapMonth(year) === month;
+    let max = leap ? lunarDaysOf(year, month, true) : lunarDaysOf(year, month, false);
+    if (!max) {
+      leap = false;
+      max = lunarDaysOf(year, month, false) || 30;
     }
+    return { year, month, day: Math.min(max, Math.max(1, raw.day)), leap };
+  };
+  const initialLunar = (): LunarSel => {
+    const base = parseDate(draft.date);
+    const baseL = solarToLunar(base);
+    const todayL = solarToLunar(todayStart());
+    if (draft.lunar) {
+      return normalizeSel({ year: baseL?.year ?? todayL?.year ?? new Date().getFullYear(), ...draft.lunar });
+    }
+    if (baseL) return normalizeSel({ year: baseL.year, month: baseL.month, day: baseL.day, leap: baseL.leap });
+    const y = todayL?.year ?? new Date().getFullYear();
+    return normalizeSel({ year: y, month: todayL?.month ?? 1, day: todayL?.day ?? 1, leap: false });
+  };
+
+  // 公历滚轮范围：覆盖 1900–2100，若草稿日期在此之外则把边界撑开，避免选中的日期被夹掉
+  const solarBounds = () => {
+    const y = parseDate(draft.date).getFullYear();
+    const lo = Math.min(1900, Number.isFinite(y) ? y : 1900);
+    const hi = Math.max(2100, Number.isFinite(y) ? y : 2100);
+    return [lo, hi];
+  };
+  const solarDays = (year: number, month: number) => new Date(year, month, 0).getDate();
+  const normalizeSolar = (raw: SolarSel): SolarSel => {
+    const [lo, hi] = solarBounds();
+    const year = Math.min(Math.max(raw.year, lo), hi);
+    const month = Math.min(12, Math.max(1, raw.month));
+    const day = Math.min(solarDays(year, month), Math.max(1, raw.day));
+    return { year, month, day };
+  };
+  const initialSolar = (): SolarSel => {
+    const base = isValidDate(draft.date) ? parseDate(draft.date) : todayStart();
+    return normalizeSolar({ year: base.getFullYear(), month: base.getMonth() + 1, day: base.getDate() });
+  };
+
+  // 日期选择弹窗：窄屏底部抽屉、宽屏居中卡片
+  const pickerOverlay = el("div", "picker-overlay");
+  pickerOverlay.hidden = true;
+  const pickerSheet = el("section", "sheet picker-sheet");
+  pickerSheet.setAttribute("role", "dialog");
+  pickerSheet.setAttribute("aria-modal", "true");
+  pickerSheet.tabIndex = -1;
+  const pkHead = el("div", "sheet-head picker-sheet-head");
+  const pkTitle = el("h2", "sheet-title");
+  pkHead.append(pkTitle);
+  const pkClose = el("button", "sheet-close");
+  pkClose.type = "button";
+  pkClose.setAttribute("aria-label", t("close"));
+  pkClose.append(iconEl("x", 20));
+  pkClose.addEventListener("click", () => closePicker(true));
+  pkHead.append(pkClose);
+  const pickerBody = el("div", "picker-body");
+  const pickerWheels = el("div", "picker-wheels");
+  const pickerHint = el("div", "picker-correspond");
+  pickerHint.setAttribute("aria-live", "polite");
+  pickerBody.append(pickerWheels, pickerHint);
+  const pkActions = el("div", "dialog-actions picker-actions");
+  const pkCancel = ntEl("nt-button", "d-cancel picker-cancel");
+  pkCancel.setAttribute("variant", "text");
+  pkCancel.textContent = t("cancel");
+  pkCancel.addEventListener("click", () => closePicker(true));
+  const pkOk = ntEl("nt-button", "picker-ok");
+  pkOk.textContent = t("lunarConfirm");
+  pkOk.addEventListener("click", () => confirmPicker());
+  pkActions.append(pkCancel, pkOk);
+  pickerSheet.append(pkHead, pickerBody, pkActions);
+  pickerOverlay.append(pickerSheet);
+  pickerOverlay.addEventListener("click", (ev) => {
+    if (ev.target === pickerOverlay) closePicker(true);
   });
 
+  function updatePickerHint() {
+    if (pickerKind === "lunar" && lunarState) {
+      const s = lunarState;
+      const solar = lunarToSolar(s.year, s.month, s.day, s.leap);
+      pickerHint.textContent = solar ? t("lunarCorrespond", { date: formatFormDate(solar) }) : "";
+    } else if (pickerKind === "solar" && solarState) {
+      const s = solarState;
+      const date = new Date(s.year, s.month - 1, s.day);
+      const l = solarToLunar(date);
+      pickerHint.textContent = l
+        ? t("solarCorrespond", { date: lunarDateWithYear({ month: l.month, day: l.day, leap: l.leap }, l.year) })
+        : formatFormDate(date);
+    }
+  }
+
+  function makeWheel(kind: "year" | "month" | "day", options: { value: string; label: string }[], value: string, label: string, onChange: (v: string) => void): HTMLElement {
+    // 宿主接口 1.2 才有 nt-wheel；旧宿主降级为原生 select，保证仍可选日期
+    if (customElements.get("nt-wheel")) {
+      const wheel = ntEl("nt-wheel", "picker-wheel") as HTMLElement & { value: string };
+      wheel.setAttribute("aria-label", label);
+      for (const o of options) {
+        const opt = document.createElement("option");
+        opt.value = o.value;
+        opt.label = o.label;
+        opt.textContent = o.label;
+        wheel.append(opt);
+      }
+      wheel.setAttribute("value", value);
+      wheel.addEventListener("change", () => onChange(String(wheel.value)));
+      return wheel;
+    }
+    const select = el("select", "picker-select") as HTMLSelectElement;
+    select.setAttribute("aria-label", label);
+    for (const o of options) {
+      const opt = document.createElement("option");
+      opt.value = o.value;
+      opt.textContent = o.label;
+      select.append(opt);
+    }
+    select.value = value;
+    select.dataset.kind = kind;
+    select.addEventListener("change", () => onChange(select.value));
+    return select;
+  }
+
+  function renderPicker() {
+    if (pickerKind === "lunar" && lunarState) {
+      const s = lunarState;
+      const maxYear = lunarMaxYear();
+      const zh = lang() === "zh";
+      const years = [] as { value: string; label: string }[];
+      for (let y = LUNAR_MIN_YEAR; y <= maxYear; y++) {
+        years.push({ value: String(y), label: t("lunarYearOption", { y, gz: lunarGanZhi(y, zh) }) });
+      }
+      const leapMonth = lunarLeapMonth(s.year);
+      const months = [] as { value: string; label: string }[];
+      for (let m = 1; m <= 12; m++) {
+        months.push({ value: String(m), label: lunarMonthName(m, false) });
+        if (leapMonth === m) months.push({ value: `${m}L`, label: lunarMonthName(m, true) });
+      }
+      const maxDay = lunarDaysOf(s.year, s.month, s.leap) || 30;
+      const days = [] as { value: string; label: string }[];
+      for (let d = 1; d <= maxDay; d++) days.push({ value: String(d), label: lunarDayName(d) });
+      pickerWheels.replaceChildren(
+        makeWheel("year", years, String(s.year), t("lunarYearCol"), (v) => {
+          if (!lunarState) return;
+          lunarState = normalizeSel({ ...lunarState, year: Number(v) });
+          renderPicker();
+          updatePickerHint();
+        }),
+        makeWheel("month", months, s.leap ? `${s.month}L` : String(s.month), t("lunarMonthCol"), (v) => {
+          if (!lunarState) return;
+          const leap = v.endsWith("L");
+          lunarState = normalizeSel({ ...lunarState, month: parseInt(v, 10), leap });
+          renderPicker();
+          updatePickerHint();
+        }),
+        makeWheel("day", days, String(s.day), t("lunarDayCol"), (v) => {
+          if (!lunarState) return;
+          lunarState = normalizeSel({ ...lunarState, day: Number(v) });
+          updatePickerHint();
+        }),
+      );
+      return;
+    }
+    if (pickerKind === "solar" && solarState) {
+      const s = solarState;
+      const [lo, hi] = solarBounds();
+      const years = [] as { value: string; label: string }[];
+      for (let y = lo; y <= hi; y++) years.push({ value: String(y), label: solarYearOption(y) });
+      const months = [] as { value: string; label: string }[];
+      for (let m = 1; m <= 12; m++) months.push({ value: String(m), label: solarMonthOption(m) });
+      const days = [] as { value: string; label: string }[];
+      for (let d = 1; d <= solarDays(s.year, s.month); d++) days.push({ value: String(d), label: solarDayOption(d) });
+      pickerWheels.replaceChildren(
+        makeWheel("year", years, String(s.year), t("solarYearCol"), (v) => {
+          if (!solarState) return;
+          solarState = normalizeSolar({ ...solarState, year: Number(v) });
+          renderPicker();
+          updatePickerHint();
+        }),
+        makeWheel("month", months, String(s.month), t("solarMonthCol"), (v) => {
+          if (!solarState) return;
+          solarState = normalizeSolar({ ...solarState, month: Number(v) });
+          renderPicker();
+          updatePickerHint();
+        }),
+        makeWheel("day", days, String(s.day), t("solarDayCol"), (v) => {
+          if (!solarState) return;
+          solarState = normalizeSolar({ ...solarState, day: Number(v) });
+          updatePickerHint();
+        }),
+      );
+    }
+  }
+
+  function openPicker(kind: PickerKind) {
+    if (kind === "lunar" && !canLunar) return;
+    if (iconSheet.classList.contains("open")) closeIconSheet();
+    pickerKind = kind;
+    if (kind === "lunar") lunarState = initialLunar();
+    else solarState = initialSolar();
+    const title = t(kind === "lunar" ? "lunarPickerTitle" : "solarPickerTitle");
+    pkTitle.textContent = title;
+    pickerSheet.setAttribute("aria-label", title);
+    pickerOverlay.hidden = false;
+    renderPicker();
+    updatePickerHint();
+    requestAnimationFrame(() => pickerSheet.focus({ preventScroll: true }));
+  }
+
+  function closePicker(focusBack = false) {
+    if (!pickerKind) return;
+    pickerKind = null;
+    pickerOverlay.hidden = true;
+    if (focusBack) dateRow.focus({ preventScroll: true });
+  }
+
+  function confirmPicker() {
+    if (pickerKind === "lunar" && lunarState) {
+      const s = lunarState;
+      const solar = lunarToSolar(s.year, s.month, s.day, s.leap);
+      if (!solar) return;
+      draft.date = dateStr(solar);
+      draft.lunar = { month: s.month, day: s.day, leap: s.leap };
+      if (draft.type === "anniversary" && draft.repeat !== "yearly") {
+        draft.repeat = "yearly";
+        refreshRepeatRow();
+      }
+    } else if (pickerKind === "solar" && solarState) {
+      const s = solarState;
+      draft.date = dateStr(new Date(s.year, s.month - 1, s.day));
+    } else {
+      return;
+    }
+    dateValue.textContent = dateDisplay();
+    updateSummary();
+    if (!errDate.hidden) {
+      errDate.hidden = true;
+      errDate.textContent = "";
+    }
+    closePicker(true);
+  }
+
+  dateRow.addEventListener("click", () => {
+    if (iconSheet.classList.contains("open")) closeIconSheet();
+    if (pickerKind) closePicker();
+    else openPicker(canLunar && draft.lunar ? "lunar" : "solar");
+  });
   // 计时方式行先占位声明，供「重复」变更时联动显隐
   let timingRow: HTMLElement | undefined;
   let timingValue: HTMLElement | undefined;
 
+  // 农历纪念日只能按农历每年重复，文案与选项都显示「每年（农历）」
+  const repeatDisplay = (r: Repeat) =>
+    canLunar && draft.lunar && draft.type === "anniversary" && r === "yearly"
+      ? t("repeatYearlyLunar")
+      : repeatLabel(r, draft.type);
+
   // 生日固定每年重复；纪念日只在「不重复 / 每年（周年）」间选择；倒数日支持全部周期。
   if (draft.type !== "birthday") {
     const repeats = draft.type === "anniversary" ? ANNIVERSARY_REPEATS : REPEATS;
-    const repeatField = buildRow("repeat-row", "refresh-cw", "repeat", repeatLabel(draft.repeat, draft.type));
+    const repeatField = buildRow("repeat-row", "refresh-cw", "repeat", repeatDisplay(draft.repeat));
     const repeatRow = repeatField.row;
     const repeatValue = repeatField.val;
     repeatRow.setAttribute("aria-haspopup", "menu");
@@ -441,12 +776,18 @@ export function showForm(opts: FormSheetOptions): FormSheet {
       repeatBusy = true;
       try {
         const picked = await nt.ui.choose(
-          repeats.map((r) => ({ value: r, label: repeatLabel(r, draft.type) })),
+          repeats.map((r) => ({ value: r, label: repeatDisplay(r) })),
           { at: repeatRow, value: draft.repeat },
         );
         if (picked) {
           draft.repeat = picked as Repeat;
-          repeatValue.textContent = repeatLabel(picked, draft.type);
+          // 不重复的纪念日不再适用农历：清除农历并按公历展示，避免界面显示农历却按公历计算
+          if (draft.repeat !== "yearly" && draft.lunar) {
+            draft.lunar = null;
+            if (calendarSeg) calendarSeg.value = "solar";
+            dateValue.textContent = dateDisplay();
+          }
+          repeatValue.textContent = repeatDisplay(picked as Repeat);
           syncTimingRow();
           updateSummary();
         }
@@ -457,6 +798,10 @@ export function showForm(opts: FormSheetOptions): FormSheet {
       }
     });
     fields.append(repeatRow);
+    refreshRepeatRow = () => {
+      repeatValue.textContent = repeatDisplay(draft.repeat);
+      syncTimingRow();
+    };
   }
 
   // 纪念日可选展示方式：正计时（累计已过天数，默认）或倒计时（距下一次周年）。
@@ -543,7 +888,7 @@ export function showForm(opts: FormSheetOptions): FormSheet {
 
   body.append(page);
   sheet.tabIndex = -1;
-  document.body.append(overlay);
+  document.body.append(overlay, pickerOverlay);
   document.body.classList.add("form-open");
   sheet.focus({ preventScroll: true });
   syncNameHeight();
@@ -572,6 +917,7 @@ export function showForm(opts: FormSheetOptions): FormSheet {
     document.removeEventListener("keydown", onEscape, true);
     window.removeEventListener("resize", onResize);
     overlay.remove();
+    pickerOverlay.remove();
     document.body.classList.remove("form-open");
     // 取消时若有未保存改动，把草稿交回主页显示「恢复」撤销条，避免误触遮罩 / × 丢内容
     const out = result ?? (fieldKey(draft) !== initialKey ? { discarded: { ...draft } } : null);
@@ -602,6 +948,7 @@ export function showForm(opts: FormSheetOptions): FormSheet {
       if (draft.type === "anniversary" && draft.repeat !== "yearly") {
         draft.repeat = "none";
         draft.timing = "up";
+        draft.lunar = null;
       }
       await saveEntry(draft);
       finish({ saved: draft });

@@ -1031,6 +1031,15 @@ body.form-open {
   outline: none;
 }
 
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 @keyframes sheet-up {
   from {
     transform: translateY(28px);
@@ -1212,6 +1221,123 @@ body.form-open {
 }
 
 /* 备注输入卡片 */
+/* 历法切换：公历 / 农历 */
+.form-calendar-seg {
+  display: block;
+  width: 136px;
+}
+
+/* 日期选择弹窗（公历 / 农历共用）：三列滚轮（宿主的 nt-wheel）+ 对应日期提示 */
+.picker-overlay {
+  position: fixed;
+  inset: 0;
+  /* 盖在表单浮层（z-index 60）之上 */
+  z-index: 70;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: color-mix(in srgb, var(--nt-text) 32%, transparent);
+  animation: fade-in 0.18s ease;
+}
+
+html[data-scheme="dark"] .picker-overlay {
+  background: color-mix(in srgb, var(--nt-text) 18%, transparent);
+}
+
+.picker-overlay[hidden] {
+  display: none;
+}
+
+.picker-sheet {
+  width: 100%;
+  max-width: 440px;
+  max-height: min(86vh, 560px);
+  max-height: min(86dvh, 560px);
+  display: flex;
+  flex-direction: column;
+  background:
+    linear-gradient(
+      var(--nt-surface-high, var(--nt-surface-low, var(--nt-surface))),
+      var(--nt-surface-high, var(--nt-surface-low, var(--nt-surface)))
+    ),
+    var(--nt-surface, var(--nt-group));
+  border-radius: calc(var(--nt-radius) + 14px) calc(var(--nt-radius) + 14px) 0 0;
+  box-shadow: 0 -1px 0 var(--nt-outline-variant), 0 -18px 44px color-mix(in srgb, var(--nt-outline) 34%, transparent);
+  -webkit-backdrop-filter: var(--nt-card-backdrop, none);
+  backdrop-filter: var(--nt-card-backdrop, none);
+  overflow: hidden;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  animation: sheet-up 0.26s cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+
+.picker-sheet:focus,
+.picker-sheet:focus-visible {
+  outline: none;
+}
+
+.picker-sheet-head {
+  padding: 14px 10px 2px 20px;
+}
+
+.picker-body {
+  padding: 2px 12px 0;
+}
+
+.picker-wheels {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 4px;
+  overflow: hidden;
+}
+
+.picker-wheel {
+  flex: 1 1 0;
+  min-width: 0;
+  width: 33.33%;
+  text-align: center;
+}
+
+.picker-select {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 44px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--nt-radius-small);
+  background: var(--nt-surface-container);
+  color: var(--nt-text);
+  font-size: 15px;
+  text-align: center;
+}
+
+.picker-correspond {
+  min-height: 18px;
+  margin-top: 4px;
+  text-align: center;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--nt-text-variant);
+  font-variant-numeric: tabular-nums;
+}
+
+.picker-actions {
+  margin-top: 10px;
+  padding: 0 12px 10px;
+}
+
+@media (min-width: 600px) {
+  .picker-overlay {
+    align-items: center;
+    padding: 24px;
+  }
+  .picker-sheet {
+    border-radius: var(--nt-radius);
+    max-height: min(84vh, 540px);
+    animation: fade-in 0.18s ease;
+  }
+}
+
 .note-card {
   margin-top: 12px;
   padding: 10px 16px 12px;
@@ -1921,5 +2047,9 @@ body.form-open {
   html[data-layout="wide"] .page > .undo-host {
     max-width: 928px;
     margin-inline: auto;
+  }
+  /* 宽屏内容为 960px 两列，悬浮新建按钮对齐内容右边缘而不是 560px 单列 */
+  html[data-layout="wide"] .fab-wrap {
+    right: max(var(--nt-space), calc((100vw - 960px) / 2 + var(--nt-space)));
   }
 }

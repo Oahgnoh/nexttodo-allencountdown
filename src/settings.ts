@@ -8,12 +8,12 @@ import {
   normalizeColor,
   normalizeEntry,
   normalizeShape,
-  parseDate,
   removeEntry,
   saveEntry,
   todayStart,
 } from "./model";
-import { formatShortDate, t } from "./i18n";
+import { t } from "./i18n";
+import { entryDateLabel } from "./entry-date";
 import { loadPrefs, savedPanelStyle, savedUseBadge, savePanelStyle, saveUseBadge, type PanelStyle, PANEL_STYLES } from "./prefs";
 import { iconEl, normalizeIcon } from "./icons";
 import { syncContext } from "./env";
@@ -66,7 +66,7 @@ function typeLabel(e: Entry): string {
 }
 
 function metaLine(e: Entry): string {
-  return `${typeLabel(e)} · ${formatShortDate(parseDate(e.date))}`;
+  return `${typeLabel(e)} · ${entryDateLabel(e)}`;
 }
 
 function badgeFor(e: Entry): HTMLElement {

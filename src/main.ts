@@ -11,6 +11,7 @@ import {
   defaultIcon,
   diffDays,
   effectiveRepeat,
+  isLunarEntry,
   loadEntries,
   nextAgeOf,
   nextAnniversaryOf,
@@ -22,7 +23,19 @@ import {
   saveEntry,
   todayStart,
 } from "./model";
-import { dayUnit, formatCardDate, formatFormDate, formatShortDate, lang, previewText, repeatLabel, t, tabLabel } from "./i18n";
+import {
+  dayUnit,
+  formatCardDate,
+  formatFormDate,
+  lang,
+  lunarLabelWithYear,
+  previewText,
+  repeatLabel,
+  t,
+  tabLabel,
+} from "./i18n";
+import { solarToLunar } from "./lunar";
+import { entryDateLabel } from "./entry-date";
 import { iconEl, normalizeIcon } from "./icons";
 import { syncContext } from "./env";
 import { cap, el, ntEl } from "./dom";
@@ -479,7 +492,7 @@ function card(entry: Entry, d: Display, today: Date): HTMLElement {
     glass.append(iconEl(iconName, 30));
     item.append(glass);
 
-    const dateText = formatShortDate(parseDate(entry.date));
+    const dateText = entryDateLabel(entry);
     item.append(el("div", "card-date", dateText));
 
     const right = el("div", "right");
@@ -904,26 +917,34 @@ function detailView(): HTMLElement {
     row.append(main, val);
     return row;
   };
+  // 农历条目：只在原本展示公历日期的位置替换成农历日期，不额外叠加说明
+  const lunar = isLunarEntry(e) && e.lunar ? e.lunar : null;
+  const baseDate = parseDate(e.date);
+  const baseLunar = lunar ? solarToLunar(baseDate) : null;
+  const lunarMain = lunar ? lunarLabelWithYear(lunar, baseLunar?.year ?? baseDate.getFullYear()) : "";
+  const lunarOfDate = (date: Date) => {
+    const l = solarToLunar(date);
+    return l ? lunarLabelWithYear({ month: l.month, day: l.day, leap: l.leap }, l.year) : "";
+  };
+  const dateText = (date: Date) => (lunar ? lunarOfDate(date) || formatFormDate(date) : formatFormDate(date));
   if (e.type === "anniversary") {
-    meta.append(metaRow("calendar", t("startDate"), formatFormDate(parseDate(e.date))));
+    meta.append(metaRow("calendar", t("startDate"), lunar ? lunarMain : formatFormDate(baseDate)));
     // 只有每年重复的纪念日才计算下一次周年；起始日还没到时与起始日相同，不再重复列一行
     if (effectiveRepeat(e) === "yearly") {
       if (e.timing === "down") {
         // 倒计时模式的主视觉已经展示距下一次周年，这里改为展示累计天数
-        const accumulated = diffDays(parseDate(e.date), today);
+        const accumulated = diffDays(baseDate, today);
         if (accumulated >= 0) {
           meta.append(metaRow("hourglass", t("labelAccumulated"), `${accumulated} ${dayUnit(accumulated)}`));
         }
       } else {
         const next = nextAnniversaryOf(e, today);
         if (next && next.years > 0) {
-          meta.append(
-            metaRow("hourglass", t("nextAnniversary", { n: next.years }), remainText(next.days)),
-          );
+          meta.append(metaRow("hourglass", t("nextAnniversary", { n: next.years }), remainText(next.days)));
         }
       }
     }
-    meta.append(metaRow("refresh-cw", t("repeat"), repeatLabel(e.repeat, e.type)));
+    meta.append(metaRow("refresh-cw", t("repeat"), lunar ? t("repeatYearlyLunar") : repeatLabel(e.repeat, e.type)));
   } else if (e.type === "countdown") {
     if (effectiveRepeat(e) !== "none") {
       meta.append(metaRow("calendar", t("nextOccurrence"), formatFormDate(d.target), remainText(diffDays(today, d.target))));
@@ -933,9 +954,9 @@ function detailView(): HTMLElement {
     meta.append(metaRow("refresh-cw", t("repeat"), repeatLabel(e.repeat, e.type)));
   } else {
     meta.append(
-      metaRow("calendar", t("nextBirthday"), formatFormDate(d.target), remainText(diffDays(today, d.target))),
+      metaRow("calendar", t("nextBirthday"), dateText(d.target), remainText(diffDays(today, d.target))),
     );
-    meta.append(metaRow("gift", t("birthDate"), formatFormDate(parseDate(e.date))));
+    meta.append(metaRow("gift", t("birthDate"), lunar ? lunarMain : formatFormDate(baseDate)));
   }
   infoCard.append(meta);
   content.append(infoCard);

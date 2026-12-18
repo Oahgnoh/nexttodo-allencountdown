@@ -1,5 +1,5 @@
 /** 日期计算、周年推算、迁移与存储格式的单元测试（不依赖浏览器）。 */
-export default async function runModelTests(m, i18n) {
+export default async function runModelTests(m, i18n, lunar, entryDate) {
   const { displayOf, parseDate, occurrenceOnOrAfter, ageOf, isValidDate, newEntry } = m;
 
   let pass = 0;
@@ -307,6 +307,63 @@ export default async function runModelTests(m, i18n) {
   restoreSleep();
   globalThis.nt.storage = original;
 
+  // 农历换算与农历生日 / 纪念日
+  if (lunar) {
+    const l = lunar.solarToLunar(new Date(2026, 11, 18));
+    eq([l.year, l.month, l.day, l.leap], [2026, 11, 10, false], "公历 2026-12-18 对应农历冬月初十");
+    const s = lunar.lunarToSolar(2026, 11, 10, false);
+    eq([s.getFullYear(), s.getMonth(), s.getDate()], [2026, 11, 18], "农历冬月初十 -> 公历 2026-12-18");
+    const cny = lunar.solarToLunar(new Date(2026, 1, 17));
+    eq([cny.year, cny.month, cny.day], [2026, 1, 1], "2026 春节为正月初一");
+    eq([lunar.lunarLeapMonth(2025), lunar.lunarDaysOf(2025, 6, true)], [6, 29], "2025 闰六月 29 天");
+    eq(lunar.lunarToSolar(2026, 6, 1, true), null, "2026 无闰六月，闰月换算返回 null");
+    eq([lunar.lunarGanZhi(2024), lunar.lunarGanZhi(2026), lunar.lunarGanZhi(2027)], ["甲辰", "丙午", "丁未"], "农历年干支");
+    eq([lunar.lunarGanZhi(2026, false), lunar.lunarGanZhi(2027, false)], ["Bingwu", "Dingwei"], "农历年干支（英文）");
+
+    const mkLunar = (type, lunarDate, solar) => ({
+      ...m.newEntry(type, 1),
+      id: "lu" + type,
+      name: "农历条目",
+      date: m.dateStr(solar),
+      lunar: lunarDate,
+    });
+    const baseB = lunar.lunarToSolar(1990, 8, 15, false);
+    const b = mkLunar("birthday", { month: 8, day: 15, leap: false }, baseB);
+    const occ2026 = lunar.lunarToSolar(2026, 8, 15, false);
+    eq(m.displayOf(b, m.addDays(occ2026, -1)).number, "1", "农历生日前一天显示还有 1 天");
+    eq(m.displayOf(b, occ2026).captionKey, "today", "农历生日当天显示就是今天");
+    eq(m.ageOf(b, occ2026), 36, "农历生日当周岁按农历年计");
+    eq(m.ageOf(b, m.addDays(occ2026, -1)), 35, "农历生日前一天仍为上一岁");
+    eq(m.nextAgeOf(b, m.addDays(occ2026, -1)), 36, "农历生日前一天将满的周岁");
+    eq(m.nextAgeOf(b, occ2026), 36, "农历生日当天将满的周岁等于当前岁");
+
+    // 闰月出生：该年没有闰月时按平月过
+    const baseLeap = lunar.lunarToSolar(2025, 6, 1, true);
+    const bl = mkLunar("birthday", { month: 6, day: 1, leap: true }, baseLeap);
+    const plain2026 = lunar.lunarToSolar(2026, 6, 1, false);
+    eq(m.displayOf(bl, m.addDays(plain2026, -1)).number, "1", "闰月生日在无闰月年份按平月计");
+    eq(m.ageOf(bl, plain2026), 1, "闰月生日按农历年计周岁");
+
+    // 小月三十按该月最后一天（廿九）
+    const y = 2026;
+    let smallMonth = 0;
+    for (let mo = 1; mo <= 12; mo++) if (lunar.lunarDaysOf(y, mo, false) === 29) { smallMonth = mo; break; }
+    const baseSmall = lunar.lunarToSolar(2000, smallMonth, 29, false);
+    const bs = mkLunar("birthday", { month: smallMonth, day: 30, leap: false }, baseSmall);
+    const occSmall = m.displayOf(bs, new Date(y, 0, 1));
+    const expectSmall = lunar.lunarToSolar(y, smallMonth, 29, false);
+    eq(occSmall.target.getTime(), expectSmall.getTime(), "农历三十在小月落到廿九");
+
+    const baseA = lunar.lunarToSolar(2020, 5, 1, false);
+    const a = mkLunar("anniversary", { month: 5, day: 1, leap: false }, baseA);
+    const occA = lunar.lunarToSolar(2026, 5, 1, false);
+    eq(m.anniversaryYearsOf(a, occA), 6, "农历纪念日周年数按农历年计");
+    eq(m.anniversaryYearsOf(a, m.addDays(occA, -1)), 5, "农历纪念日前一天仍为上一周年");
+    const nextA = m.nextAnniversaryOf(a, m.addDays(occA, -1));
+    eq([nextA.years, nextA.days], [6, 1], "农历纪念日下一次周年");
+    eq(m.cardDisplayOf({ ...a, timing: "down" }, m.addDays(occA, -1)).captionKey, "toYears", "农历纪念日倒计时模式");
+  }
+
   // 文案键必须真实存在：曾被注释误吞导致详情页出现「previewUntil」
   if (i18n) {
     const prevContext = globalThis.nt.context;
@@ -317,10 +374,24 @@ export default async function runModelTests(m, i18n) {
     eq(i18n.previewText("Passed", 8), "已过 8 天", "中文实时摘要：已过 N 天");
     eq(i18n.t("panelStyleList"), "列表", "设置页样式名：列表");
     eq(i18n.t("panelStylePills"), "胶囊", "设置页样式名：胶囊");
+    if (entryDate) {
+      const lunarBirth = {
+        ...m.newEntry("birthday", 1),
+        date: "1995-03-16",
+        lunar: { month: 2, day: 16, leap: false },
+      };
+      eq(entryDate.entryDateLabel(lunarBirth), "农历 1995年二月十六", "置顶卡片农历日期带年份");
+      eq(entryDate.entryDateLabel(lunarBirth, false), "农历 二月十六", "短农历日期不带年份");
+      eq(entryDate.entryDateLabel({ ...m.newEntry("countdown", 1), date: "2027-01-01" }), "2027年1月1日", "公历条目日期展示");
+    }
+    eq(i18n.t("lunarYearOption", { y: 2026, gz: lunar.lunarGanZhi(2026) }), "丙午 2026年", "农历年份滚轮带干支前缀");
+    eq([i18n.solarYearOption(2026), i18n.solarMonthOption(12), i18n.solarDayOption(8)], ["2026年", "12月", "8日"], "公历滚轮选项中文");
     globalThis.nt.context = { language: "en" };
     eq(i18n.previewText("Until", 5), "5 days left", "英文实时摘要：N days left");
     eq(i18n.previewText("Until", 1), "1 day left", "英文实时摘要：1 day left");
     eq(i18n.t("badgeTitle"), "Badges", "设置页徽章小标题");
+    eq([i18n.solarYearOption(2026), i18n.solarMonthOption(12), i18n.solarDayOption(8)], ["2026", "Dec", "8"], "公历滚轮选项英文");
+    eq(i18n.t("lunarYearOption", { y: 2027, gz: lunar.lunarGanZhi(2027, false) }), "Dingwei 2027", "农历年份滚轮英文带干支");
     globalThis.nt.context = prevContext;
   }
 

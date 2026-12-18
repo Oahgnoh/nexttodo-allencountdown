@@ -148,6 +148,7 @@ const DICT: Record<string, Pair> = {
   repeatMonthly: ["每月", "Monthly"],
   repeatYearly: ["每年", "Yearly"],
   repeatYearlyAnniversary: ["每年（周年）", "Yearly (anniversary)"],
+  repeatYearlyLunar: ["每年（农历）", "Yearly (lunar)"],
   save: ["保存", "Save"],
   cancel: ["取消", "Cancel"],
   close: ["关闭", "Close"],
@@ -178,7 +179,6 @@ const DICT: Record<string, Pair> = {
   emptyBirthday: ["这里还没有生日", "No birthdays here"],
   emptyArchived: ["还没有归档的日子", "Nothing archived yet"],
   // 设置页：归档管理与批量删除
-  settingsTitle: ["设置", "Settings"],
   useBadge: ["使用徽章", "Use badges"],
   badgeTitle: ["徽章", "Badges"],
   useBadgeSub: ["显示在置顶卡片和详情页", "Shown on pinned cards and details"],
@@ -217,7 +217,6 @@ const DICT: Record<string, Pair> = {
   panelStyleSub: ["在顶部显示最近 3 个日子", "Shows the next 3 dates above"],
   panelStyleList: ["列表", "List"],
   panelStylePills: ["胶囊", "Pills"],
-  panelStyleLabel: ["显示样式", "Style"],
   // 新建/编辑页的实时摘要
   previewUntil: ["还有 {n} 天", "{n} days left"],
   previewSince: ["已经 {n} 天", "{n} days so far"],
@@ -227,6 +226,22 @@ const DICT: Record<string, Pair> = {
   previewSinceOne: ["已经 1 天", "1 day so far"],
   previewPassedOne: ["已过 1 天", "1 day ago"],
   previewToday: ["就是今天", "Today"],
+  // 农历选择器
+  calendarSystem: ["历法", "Calendar"],
+  solarCalendar: ["公历", "Solar"],
+  lunarCalendar: ["农历", "Lunar"],
+  lunarPickerTitle: ["选择农历日期", "Pick lunar date"],
+  lunarCorrespond: ["对应公历 {date}", "Gregorian: {date}"],
+  lunarYearOption: ["{gz} {y}年", "{gz} {y}"],
+  solarPickerTitle: ["选择日期", "Pick a date"],
+  solarCorrespond: ["对应农历 {date}", "Lunar: {date}"],
+  solarYearCol: ["年份", "Year"],
+  solarMonthCol: ["月份", "Month"],
+  solarDayCol: ["日期", "Day"],
+  lunarConfirm: ["确定", "Done"],
+  lunarYearCol: ["农历年份", "Lunar year"],
+  lunarMonthCol: ["农历月份", "Lunar month"],
+  lunarDayCol: ["农历日期", "Lunar day"],
 };
 
 const MONTHS_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -308,4 +323,57 @@ export function displayCaption(d: Display): string {
     case "elapsed": return t("labelElapsed");
     case "today": return "";
   }
+}
+
+const LUNAR_MONTHS_ZH = ["正月", "二月", "三月", "四月", "五月", "六月", "七月", "八月", "九月", "十月", "冬月", "腊月"];
+const LUNAR_DAY_TENS_ZH = ["初", "十", "廿", "三"];
+const LUNAR_DIGITS_ZH = ["", "一", "二", "三", "四", "五", "六", "七", "八", "九", "十"];
+
+/** 农历月份名称：中文「正月…腊月」，闰月前缀「闰」；英文「Month 8 / Leap month 8」。 */
+export function lunarMonthName(month: number, leap: boolean): string {
+  const m = Math.min(12, Math.max(1, month));
+  if (lang() === "zh") return `${leap ? "闰" : ""}${LUNAR_MONTHS_ZH[m - 1]}`;
+  return `${leap ? "Leap month " : "Month "}${m}`;
+}
+
+/** 农历日名称：中文「初一…三十」；英文「Day 15」。 */
+export function lunarDayName(day: number): string {
+  const d = Math.min(30, Math.max(1, day));
+  if (lang() === "zh") {
+    if (d === 10) return "初十";
+    if (d === 20) return "二十";
+    if (d === 30) return "三十";
+    return `${LUNAR_DAY_TENS_ZH[Math.floor(d / 10)]}${LUNAR_DIGITS_ZH[d % 10]}`;
+  }
+  return `Day ${d}`;
+}
+
+/** 简短农历日期：中文「农历 八月十五」「农历 闰四月初一」；英文「Lunar 8/15」「Lunar leap 4/1」。 */
+export function lunarLabel(l: { month: number; day: number; leap: boolean }): string {
+  if (lang() === "zh") return `农历 ${lunarMonthName(l.month, l.leap)}${lunarDayName(l.day)}`;
+  return `Lunar ${l.leap ? "leap " : ""}${l.month}/${l.day}`;
+}
+
+/** 公历滚轮各列文案：中文带单位，英文年份/日直接数字、月份用缩写。 */
+export function solarYearOption(year: number): string {
+  return lang() === "zh" ? `${year}年` : String(year);
+}
+export function solarMonthOption(month: number): string {
+  const m = Math.min(12, Math.max(1, month));
+  return lang() === "zh" ? `${m}月` : MONTHS_EN[m - 1];
+}
+export function solarDayOption(day: number): string {
+  return lang() === "zh" ? `${day}日` : String(day);
+}
+
+/** 不带「农历」前缀的带年日期：中文「1970年冬月廿七」；英文「1970, 11/27」。供已有前缀的文案拼接。 */
+export function lunarDateWithYear(l: { month: number; day: number; leap: boolean }, year: number): string {
+  if (lang() === "zh") return `${year}年${lunarMonthName(l.month, l.leap)}${lunarDayName(l.day)}`;
+  return `${year}, ${l.leap ? "leap " : ""}${l.month}/${l.day}`;
+}
+
+/** 带农历年的完整农历日期：中文「农历 1970年冬月廿七」；英文「Lunar 1970, 11/27」。 */
+export function lunarLabelWithYear(l: { month: number; day: number; leap: boolean }, year: number): string {
+  if (lang() === "zh") return `农历 ${lunarDateWithYear(l, year)}`;
+  return `Lunar ${lunarDateWithYear(l, year)}`;
 }
