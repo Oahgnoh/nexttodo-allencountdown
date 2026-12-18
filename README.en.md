@@ -1,5 +1,3 @@
-The author is in the community group, @Oahgnoh.
-
 Countdown & Anniversary keeps the days that matter in one page — countdowns, anniversaries and birthdays, showing at a glance how many days are left or how many have passed.
 
 <p align="center">
