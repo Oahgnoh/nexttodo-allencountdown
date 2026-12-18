@@ -75,36 +75,41 @@ function dayNumber(d: Date): number {
   return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
 }
 
+/** 各农历年正月初一相对 1900 年正月初一的天数（前缀和，长度 202）：让换算变 O(log n)，不必每次从 1900 年累加。 */
+const YEAR_START: number[] = (() => {
+  const starts = [0];
+  for (let y = LUNAR_MIN_YEAR; y <= LUNAR_MAX_YEAR; y++) {
+    starts.push(starts[starts.length - 1] + lunarYearDays(y));
+  }
+  return starts;
+})();
+
+const BASE_OFFSET = dayNumber(BASE);
+const MAX_OFFSET = YEAR_START[YEAR_START.length - 1];
+
 /** 公历日期 -> 农历；超出数据范围返回 null。 */
 export function solarToLunar(d: Date): LunarParts | null {
-  let offset = dayNumber(d) - dayNumber(BASE);
-  if (offset < 0) return null;
-  let year = LUNAR_MIN_YEAR;
-  while (year <= LUNAR_MAX_YEAR) {
-    const days = lunarYearDays(year);
-    if (offset < days) break;
-    offset -= days;
-    year += 1;
+  let offset = dayNumber(d) - BASE_OFFSET;
+  if (offset < 0 || offset >= MAX_OFFSET) return null;
+  // 找到满足 YEAR_START[i] <= offset 的最大 i
+  let lo = 0;
+  let hi = LUNAR_MAX_YEAR - LUNAR_MIN_YEAR;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (YEAR_START[mid] <= offset) lo = mid;
+    else hi = mid - 1;
   }
-  if (year > LUNAR_MAX_YEAR) return null;
+  const year = LUNAR_MIN_YEAR + lo;
+  offset -= YEAR_START[lo];
   const leap = lunarLeapMonth(year);
-  let month = 1;
-  while (month <= 12) {
-    let days: number;
+  for (let month = 1; month <= 12; month++) {
+    const normal = lunarMonthDays(year, month);
+    if (offset < normal) return { year, month, day: offset + 1, leap: false };
+    offset -= normal;
     if (leap === month) {
-      // 闰月排在同月之后
-      const normal = lunarMonthDays(year, month);
-      if (offset < normal) return { year, month, day: offset + 1, leap: false };
-      offset -= normal;
-      days = lunarLeapDays(year);
-      if (offset < days) return { year, month, day: offset + 1, leap: true };
-      offset -= days;
-      month += 1;
-    } else {
-      days = lunarMonthDays(year, month);
-      if (offset < days) return { year, month, day: offset + 1, leap: false };
-      offset -= days;
-      month += 1;
+      const leapDays = lunarLeapDays(year);
+      if (offset < leapDays) return { year, month, day: offset + 1, leap: true };
+      offset -= leapDays;
     }
   }
   return null;
@@ -120,8 +125,7 @@ export function lunarToSolar(year: number, month: number, day: number, leap: boo
   if (leap && lunarLeapMonth(year) !== month) return null;
   const maxDay = lunarDaysOf(year, month, leap);
   if (!maxDay || day > maxDay) return null;
-  let offset = 0;
-  for (let y = LUNAR_MIN_YEAR; y < year; y++) offset += lunarYearDays(y);
+  let offset = YEAR_START[year - LUNAR_MIN_YEAR];
   const leapOfYear = lunarLeapMonth(year);
   for (let m = 1; m < month; m++) {
     offset += lunarMonthDays(year, m);
@@ -130,16 +134,4 @@ export function lunarToSolar(year: number, month: number, day: number, leap: boo
   if (leap) offset += lunarMonthDays(year, month);
   offset += day - 1;
   return new Date(1900, 0, 31 + offset);
-}
-
-const STEMS_ZH = "甲乙丙丁戊己庚辛壬癸";
-const BRANCHES_ZH = "子丑寅卯辰巳午未申酉戌亥";
-const STEMS_EN = ["Jia", "Yi", "Bing", "Ding", "Wu", "Ji", "Geng", "Xin", "Ren", "Gui"];
-const BRANCHES_EN = ["zi", "chou", "yin", "mao", "chen", "si", "wu", "wei", "shen", "you", "xu", "hai"];
-
-/** 农历年的干支，如 2026 -> 丙午、2027 -> 丁未；用于年份滚轮前缀。 */
-export function lunarGanZhi(year: number, zh = true): string {
-  const s = ((year - 4) % 10 + 10) % 10;
-  const b = ((year - 4) % 12 + 12) % 12;
-  return zh ? STEMS_ZH[s] + BRANCHES_ZH[b] : STEMS_EN[s] + BRANCHES_EN[b];
 }

@@ -2,7 +2,6 @@ import "./base.css";
 import "./settings.css";
 import {
   type Entry,
-  cardDisplayOf,
   dateStr,
   loadEntries,
   normalizeColor,
@@ -10,6 +9,7 @@ import {
   normalizeShape,
   removeEntry,
   saveEntry,
+  sortedActiveEntries,
   todayStart,
 } from "./model";
 import { t } from "./i18n";
@@ -78,20 +78,9 @@ function badgeFor(e: Entry): HTMLElement {
   return badge;
 }
 
-/** 未归档在前（与主页一致：置顶优先 + 临近优先），归档项排在其后。 */
+/** 未归档在前（复用主页的排序：置顶优先 + 临近优先），归档项排在其后。 */
 function ordered(): Entry[] {
-  const today = todayStart();
-  const active = entries
-    .filter((e) => !e.archived)
-    .map((e) => ({ e, d: cardDisplayOf(e, today) }))
-    .sort((a, b) => {
-      const ap = a.e.pinned;
-      const bp = b.e.pinned;
-      if (ap !== bp) return ap ? -1 : 1;
-      if (a.d.sortValue !== b.d.sortValue) return a.d.sortValue - b.d.sortValue;
-      return a.e.order - b.e.order;
-    })
-    .map((x) => x.e);
+  const active = sortedActiveEntries(entries, todayStart()).map((x) => x.entry);
   return [...active, ...entries.filter((e) => e.archived)];
 }
 

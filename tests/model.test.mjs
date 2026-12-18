@@ -317,8 +317,6 @@ export default async function runModelTests(m, i18n, lunar, entryDate) {
     eq([cny.year, cny.month, cny.day], [2026, 1, 1], "2026 春节为正月初一");
     eq([lunar.lunarLeapMonth(2025), lunar.lunarDaysOf(2025, 6, true)], [6, 29], "2025 闰六月 29 天");
     eq(lunar.lunarToSolar(2026, 6, 1, true), null, "2026 无闰六月，闰月换算返回 null");
-    eq([lunar.lunarGanZhi(2024), lunar.lunarGanZhi(2026), lunar.lunarGanZhi(2027)], ["甲辰", "丙午", "丁未"], "农历年干支");
-    eq([lunar.lunarGanZhi(2026, false), lunar.lunarGanZhi(2027, false)], ["Bingwu", "Dingwei"], "农历年干支（英文）");
 
     const mkLunar = (type, lunarDate, solar) => ({
       ...m.newEntry(type, 1),
@@ -381,17 +379,16 @@ export default async function runModelTests(m, i18n, lunar, entryDate) {
         lunar: { month: 2, day: 16, leap: false },
       };
       eq(entryDate.entryDateLabel(lunarBirth), "农历 1995年二月十六", "置顶卡片农历日期带年份");
-      eq(entryDate.entryDateLabel(lunarBirth, false), "农历 二月十六", "短农历日期不带年份");
       eq(entryDate.entryDateLabel({ ...m.newEntry("countdown", 1), date: "2027-01-01" }), "2027年1月1日", "公历条目日期展示");
     }
-    eq(i18n.t("lunarYearOption", { y: 2026, gz: lunar.lunarGanZhi(2026) }), "丙午 2026年", "农历年份滚轮带干支前缀");
+    eq(i18n.t("lunarYearOption", { y: 2026 }), "2026年", "农历年份滚轮不带干支");
     eq([i18n.solarYearOption(2026), i18n.solarMonthOption(12), i18n.solarDayOption(8)], ["2026年", "12月", "8日"], "公历滚轮选项中文");
     globalThis.nt.context = { language: "en" };
     eq(i18n.previewText("Until", 5), "5 days left", "英文实时摘要：N days left");
     eq(i18n.previewText("Until", 1), "1 day left", "英文实时摘要：1 day left");
     eq(i18n.t("badgeTitle"), "Badges", "设置页徽章小标题");
     eq([i18n.solarYearOption(2026), i18n.solarMonthOption(12), i18n.solarDayOption(8)], ["2026", "Dec", "8"], "公历滚轮选项英文");
-    eq(i18n.t("lunarYearOption", { y: 2027, gz: lunar.lunarGanZhi(2027, false) }), "Dingwei 2027", "农历年份滚轮英文带干支");
+    eq(i18n.t("lunarYearOption", { y: 2027 }), "2027", "农历年份滚轮英文不带干支");
     globalThis.nt.context = prevContext;
   }
 

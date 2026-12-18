@@ -232,7 +232,7 @@ const DICT: Record<string, Pair> = {
   lunarCalendar: ["农历", "Lunar"],
   lunarPickerTitle: ["选择农历日期", "Pick lunar date"],
   lunarCorrespond: ["对应公历 {date}", "Gregorian: {date}"],
-  lunarYearOption: ["{gz} {y}年", "{gz} {y}"],
+  lunarYearOption: ["{y}年", "{y}"],
   solarPickerTitle: ["选择日期", "Pick a date"],
   solarCorrespond: ["对应农历 {date}", "Lunar: {date}"],
   solarYearCol: ["年份", "Year"],
@@ -346,12 +346,6 @@ export function lunarDayName(day: number): string {
     return `${LUNAR_DAY_TENS_ZH[Math.floor(d / 10)]}${LUNAR_DIGITS_ZH[d % 10]}`;
   }
   return `Day ${d}`;
-}
-
-/** 简短农历日期：中文「农历 八月十五」「农历 闰四月初一」；英文「Lunar 8/15」「Lunar leap 4/1」。 */
-export function lunarLabel(l: { month: number; day: number; leap: boolean }): string {
-  if (lang() === "zh") return `农历 ${lunarMonthName(l.month, l.leap)}${lunarDayName(l.day)}`;
-  return `Lunar ${l.leap ? "leap " : ""}${l.month}/${l.day}`;
 }
 
 /** 公历滚轮各列文案：中文带单位，英文年份/日直接数字、月份用缩写。 */

@@ -20,10 +20,10 @@ import {
   todayStart,
 } from "./model";
 import {
+  LUNAR_MAX_YEAR,
   LUNAR_MIN_YEAR,
   type LunarDate,
   lunarDaysOf,
-  lunarGanZhi,
   lunarLeapMonth,
   lunarToSolar,
   solarToLunar,
@@ -31,7 +31,6 @@ import {
 import {
   formatFormDate,
   iconLabel,
-  lang,
   lunarDateWithYear,
   lunarDayName,
   lunarLabelWithYear,
@@ -502,9 +501,8 @@ export function showForm(opts: FormSheetOptions): FormSheet {
   let solarState: SolarSel | null = null;
   const pickerOpen = () => pickerKind !== null;
 
-  const lunarMaxYear = () => Math.max(new Date().getFullYear(), solarToLunar(todayStart())?.year ?? 0);
   const normalizeSel = (raw: LunarSel): LunarSel => {
-    const year = Math.min(Math.max(raw.year, LUNAR_MIN_YEAR), lunarMaxYear());
+    const year = Math.min(Math.max(raw.year, LUNAR_MIN_YEAR), LUNAR_MAX_YEAR);
     const month = Math.min(12, Math.max(1, raw.month));
     let leap = raw.leap && lunarLeapMonth(year) === month;
     let max = leap ? lunarDaysOf(year, month, true) : lunarDaysOf(year, month, false);
@@ -593,7 +591,7 @@ export function showForm(opts: FormSheetOptions): FormSheet {
       const l = solarToLunar(date);
       pickerHint.textContent = l
         ? t("solarCorrespond", { date: lunarDateWithYear({ month: l.month, day: l.day, leap: l.leap }, l.year) })
-        : formatFormDate(date);
+        : "";
     }
   }
 
@@ -630,11 +628,9 @@ export function showForm(opts: FormSheetOptions): FormSheet {
   function renderPicker() {
     if (pickerKind === "lunar" && lunarState) {
       const s = lunarState;
-      const maxYear = lunarMaxYear();
-      const zh = lang() === "zh";
       const years = [] as { value: string; label: string }[];
-      for (let y = LUNAR_MIN_YEAR; y <= maxYear; y++) {
-        years.push({ value: String(y), label: t("lunarYearOption", { y, gz: lunarGanZhi(y, zh) }) });
+      for (let y = LUNAR_MIN_YEAR; y <= LUNAR_MAX_YEAR; y++) {
+        years.push({ value: String(y), label: t("lunarYearOption", { y }) });
       }
       const leapMonth = lunarLeapMonth(s.year);
       const months = [] as { value: string; label: string }[];
