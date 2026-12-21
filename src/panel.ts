@@ -62,14 +62,15 @@ function header(): HTMLElement {
   return head;
 }
 
-/** 隐藏标题栏后，列表末尾 / 胶囊右侧的轻量「全部」入口。返回 null 表示没有更多内容可看。 */
+/** 隐藏标题栏后的轻量「全部」入口：列表右上角 / 胶囊右侧的无底色箭头。返回 null 表示没有更多内容可看。 */
 function allLink(total: number, kind: "list" | "pills"): HTMLElement | null {
   if (!canOpenAll() || total <= 0) return null;
   const btn = el("button", kind === "list" ? "pf-all" : "ph-all");
   btn.type = "button";
-  const label = t("panelAllCount", { n: total });
+  const label = t("panelAllAria", { n: total });
   btn.setAttribute("aria-label", label);
-  btn.append(document.createTextNode(label), iconEl("chevron-right", 12));
+  btn.title = label;
+  btn.append(iconEl("chevron-right", 16));
   btn.addEventListener("click", openAll);
   return btn;
 }
@@ -94,7 +95,10 @@ function listView(items: { entry: Entry; display: Display }[], total: number): H
     wrap.append(row);
   }
   const more = allLink(total, "list");
-  if (more) wrap.append(more);
+  if (more) {
+    wrap.classList.add("has-all");
+    wrap.append(more);
+  }
   return wrap;
 }
 

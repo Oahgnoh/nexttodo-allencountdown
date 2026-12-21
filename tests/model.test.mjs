@@ -400,7 +400,7 @@ export default async function runModelTests(m, i18n, lunar, entryDate, zodiac) {
     eq(i18n.t("panelStyleList"), "列表", "设置页样式名：列表");
     eq(i18n.t("panelStylePills"), "胶囊", "设置页样式名：胶囊");
     eq(i18n.t("panelHeader"), "显示标题栏", "设置页标题栏开关名");
-    eq(i18n.t("panelAllCount", { n: 5 }), "全部 5 个", "隐藏标题后的全部入口带总数");
+    eq(i18n.t("panelAllAria", { n: 5 }), "查看全部 5 个日子", "隐藏标题后的箭头入口带总数读屏标签");
     if (entryDate) {
       const lunarBirth = {
         ...m.newEntry("birthday", 1),

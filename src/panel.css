@@ -127,43 +127,45 @@
   color: var(--entry-ink, color-mix(in srgb, var(--entry-color, var(--nt-chart-2)) 72%, var(--nt-text)));
 }
 
-/* 隐藏标题栏后的末尾轻入口：整行可点、居中、发丝线分隔，不抢内容 */
-.pf-all {
+/* 隐藏标题栏后的轻入口：列表右上角无底色箭头，给右侧留出内边距避免压到天数 */
+.pf-list {
   position: relative;
-  display: flex;
+}
+
+.pf-list.has-all .pf-row {
+  padding-right: 28px;
+}
+
+.pf-all {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 2px;
-  width: 100%;
-  min-height: 32px;
-  padding: 0 8px;
+  width: 32px;
+  height: 34px;
+  padding: 0;
   border: 0;
   border-radius: var(--nt-radius-small, 10px);
   background: none;
-  color: var(--nt-primary);
-  font-family: inherit;
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 1;
+  color: var(--nt-text-variant);
   cursor: pointer;
   -webkit-appearance: none;
   appearance: none;
-  transition: background 0.15s;
+  transition: color 0.15s, background 0.15s;
 }
 
-.pf-all::before {
+/* 视觉只有 32×34，热区向左扩到约 44×44，且不超出面板右边缘 */
+.pf-all::after {
   content: "";
   position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 0.5px;
-  background: var(--nt-outline-variant);
-  pointer-events: none;
+  inset: -5px 0 -5px -12px;
 }
 
 .pf-all:active {
   background: var(--nt-press);
+  color: var(--nt-primary);
 }
 
 .pf-all:focus-visible {
@@ -174,6 +176,7 @@
 @media (hover: hover) {
   .pf-all:hover {
     background: var(--nt-press);
+    color: var(--nt-primary);
   }
 }
 
@@ -205,7 +208,7 @@
 .ph-line {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
   min-width: 0;
 }
 
@@ -297,33 +300,45 @@
   font-weight: 600;
 }
 
+/* 胶囊右侧轻入口：无底色箭头，与胶囊同高不抢色 */
 .ph-all {
+  position: relative;
   flex: none;
   display: inline-flex;
   align-items: center;
-  gap: 1px;
+  justify-content: center;
+  width: 30px;
   height: 30px;
-  padding: 0 9px;
+  padding: 0;
   border: 0;
-  border-radius: 100px;
-  background: var(--nt-press);
-  color: var(--nt-primary);
-  font-family: inherit;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1;
-  white-space: nowrap;
+  border-radius: 50%;
+  background: none;
+  color: var(--nt-text-variant);
   cursor: pointer;
   -webkit-appearance: none;
   appearance: none;
-  transition: background 0.15s, opacity 0.15s;
+  transition: color 0.15s, background 0.15s;
+}
+
+.ph-all::after {
+  content: "";
+  position: absolute;
+  inset: -7px 0 -7px -14px;
 }
 
 .ph-all:active {
-  opacity: 0.72;
+  background: var(--nt-press);
+  color: var(--nt-primary);
 }
 
 .ph-all:focus-visible {
   outline: 2px solid var(--nt-primary);
-  outline-offset: 2px;
+  outline-offset: -2px;
+}
+
+@media (hover: hover) {
+  .ph-all:hover {
+    background: var(--nt-press);
+    color: var(--nt-primary);
+  }
 }
