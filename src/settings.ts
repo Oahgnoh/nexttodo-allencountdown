@@ -587,8 +587,8 @@ function draw() {
   refreshReminderStatus = null;
   const scrollY = window.scrollY;
   const page = el("div", "settings-page");
-  page.append(reminderSection());
   page.append(panelSection());
+  page.append(reminderSection());
   page.append(badgeSection());
   page.append(backupSection());
   page.append(archiveSection());

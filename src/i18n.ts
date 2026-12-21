@@ -225,7 +225,7 @@ const DICT: Record<string, Pair> = {
   panelAll: ["全部", "All"],
   panelAllAria: ["查看全部 {n} 个日子", "View all {n} dates"],
   panelHeader: ["显示标题栏", "Show header"],
-  panelHeaderSub: ["关闭后隐藏标题与「全部」文字，仅保留轻量箭头入口", "Hide the title and All text; a light arrow still opens All"],
+  panelHeaderSub: ["关闭后隐藏标题与「全部」，仅保留轻量箭头入口", "Hide the title and All text; a light arrow still opens All"],
   panelToYears: ["距 {n} 周年", "To year {n}"],
   panelStyle: ["「接下来」面板", "“Next” panel"],
   panelStyleSub: ["在顶部显示最近 3 个日子", "Shows the next 3 dates above"],
