@@ -179,6 +179,11 @@ export default async function runReminderTests(m, r, i18n, lunar, prefs) {
       const migrated = m.normalizeEntry({ id: "old", type: "birthday", icon: "gift", name: "旧", date: "1990-01-01", remind: 5 });
       eq(migrated.remind, [0], "迁移旧数据时补齐默认提醒档位并丢弃旧数字字段");
       eq([prefs.normalizeRemindTime("07:05"), prefs.normalizeRemindTime("24:00"), prefs.normalizeRemindTime("7:05"), prefs.normalizeRemindTime(undefined)], ["07:05", "09:00", "09:00", "09:00"], "提醒时间只接受合法 HH:MM，否则回退 09:00");
+      eq(prefs.savedPanelHeader(), true, "面板标题栏默认显示");
+      prefs.savePanelHeader(false);
+      eq(prefs.savedPanelHeader(), false, "面板标题栏可关闭");
+      prefs.savePanelHeader(true);
+      eq(prefs.savedPanelHeader(), true, "面板标题栏可重新开启");
       eq([i18n.remindChipLabel(0), i18n.remindChipLabel(1), i18n.remindChipLabel(7)], ["当天", "提前1天", "提前7天"], "提醒档位中文标签");
     }
   } finally {

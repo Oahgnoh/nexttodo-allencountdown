@@ -18,10 +18,12 @@ import { entryDateLabel } from "./entry-date";
 import {
   loadPrefs,
   normalizeRemindTime,
+  savedPanelHeader,
   savedPanelStyle,
   savedRemindEnabled,
   savedRemindTime,
   savedUseBadge,
+  savePanelHeader,
   savePanelStyle,
   saveRemindEnabled,
   saveRemindTime,
@@ -302,13 +304,28 @@ function reminderSection(): HTMLElement {
   return section;
 }
 
-/** 「接下来」面板的显示样式：细线清单 / 胶囊横滑，用宿主原生分段控件。 */
+/** 「接下来」面板：是否显示标题栏，以及显示样式（细线清单 / 胶囊横滑，用宿主原生分段控件）。 */
 function panelSection(): HTMLElement {
   const section = el("section", "settings-section");
   section.append(sectionHead(t("panelStyle")));
   section.append(el("p", "settings-sub", t("panelStyleSub")));
-  const card = el("div", "settings-card settings-panel-card");
+  const card = el("div", "settings-card");
+
+  const headerRow = el("label", "settings-switch-row");
+  const headerMain = el("div", "settings-switch-main");
+  headerMain.append(
+    el("span", "settings-row-name", t("panelHeader")),
+    el("span", "settings-row-meta", t("panelHeaderSub")),
+  );
+  const sw = ntEl("nt-switch", "settings-switch") as HTMLInputElement;
+  sw.checked = savedPanelHeader();
+  sw.addEventListener("change", () => savePanelHeader(sw.checked));
+  headerRow.append(headerMain, sw);
+  card.append(headerRow);
+
+  const styleRow = el("div", "settings-panel-card");
   const seg = ntEl("nt-segmented", "panel-style-seg") as HTMLElement & { value: string };
+  seg.setAttribute("aria-label", t("panelStyle"));
   for (const value of PANEL_STYLES) {
     const opt = document.createElement("option");
     opt.value = value;
@@ -317,7 +334,8 @@ function panelSection(): HTMLElement {
   }
   seg.setAttribute("value", savedPanelStyle());
   seg.addEventListener("change", () => savePanelStyle(seg.value as PanelStyle));
-  card.append(seg);
+  styleRow.append(seg);
+  card.append(styleRow);
   section.append(card);
   return section;
 }

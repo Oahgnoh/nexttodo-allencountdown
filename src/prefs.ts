@@ -12,6 +12,7 @@ const FILTER_KEY = "pref/filter";
 const SHAPE_KEY = "pref/shape";
 const USE_BADGE_KEY = "pref/useBadge";
 const PANEL_STYLE_KEY = "pref/panelStyle";
+const PANEL_HEADER_KEY = "pref/panelHeader";
 const SORT_KEY = "pref/sort";
 const CUSTOM_ORDER_KEY = "pref/customOrder";
 const REMIND_ENABLED_KEY = "pref/remindEnabled";
@@ -22,6 +23,7 @@ let storedFilter: Filter = "all";
 let storedShape: IconShape = "circle";
 let storedUseBadge = true;
 let storedPanelStyle: PanelStyle = "list";
+let storedPanelHeader = true;
 let storedSort: SortMode = "timeAsc";
 let storedCustomOrder: string[] = [];
 let storedRemindEnabled = true;
@@ -46,11 +48,12 @@ export function normalizeRemindTime(v: unknown): string {
 
 /** 启动时读取；读取失败退回默认值，不阻塞界面。 */
 export async function loadPrefs(): Promise<void> {
-  const [f, s, b, p, sort, order, remindOn, remindTime] = await Promise.all([
+  const [f, s, b, p, header, sort, order, remindOn, remindTime] = await Promise.all([
     nt.storage.get(FILTER_KEY).catch(() => undefined),
     nt.storage.get(SHAPE_KEY).catch(() => undefined),
     nt.storage.get(USE_BADGE_KEY).catch(() => undefined),
     nt.storage.get(PANEL_STYLE_KEY).catch(() => undefined),
+    nt.storage.get(PANEL_HEADER_KEY).catch(() => undefined),
     nt.storage.get(SORT_KEY).catch(() => undefined),
     nt.storage.get(CUSTOM_ORDER_KEY).catch(() => undefined),
     nt.storage.get(REMIND_ENABLED_KEY).catch(() => undefined),
@@ -60,6 +63,7 @@ export async function loadPrefs(): Promise<void> {
   storedShape = s === "rounded" ? "rounded" : "circle";
   storedUseBadge = b !== false;
   storedPanelStyle = p === "pills" ? "pills" : "list";
+  storedPanelHeader = header !== false;
   storedSort = isSortMode(sort) ? sort : "timeAsc";
   storedCustomOrder = isIdList(order) ? order : [];
   storedRemindEnabled = remindOn !== false;
@@ -106,6 +110,17 @@ export function savePanelStyle(style: PanelStyle): void {
   if (storedPanelStyle === style) return;
   storedPanelStyle = style;
   void nt.storage.set(PANEL_STYLE_KEY, style).catch(() => {});
+}
+
+/** “接下来”面板是否显示标题栏（标题与右上角「全部」）；缺省显示。 */
+export function savedPanelHeader(): boolean {
+  return storedPanelHeader;
+}
+
+export function savePanelHeader(on: boolean): void {
+  if (storedPanelHeader === on) return;
+  storedPanelHeader = on;
+  void nt.storage.set(PANEL_HEADER_KEY, on).catch(() => {});
 }
 
 /** 列表排序方式：缺省为时间正序（与旧版的临近优先顺序一致）。 */

@@ -223,6 +223,9 @@ const DICT: Record<string, Pair> = {
   // “接下来”顶部面板与全部列表对话框
   panelTitle: ["倒数纪念日", "Dates"],
   panelAll: ["全部", "All"],
+  panelAllCount: ["全部 {n} 个", "All {n}"],
+  panelHeader: ["显示标题栏", "Show header"],
+  panelHeaderSub: ["关闭后隐藏标题与「全部」按钮，内容末尾仍可查看全部", "Hide the title and All button; the end of the panel still opens All"],
   panelToYears: ["距 {n} 周年", "To year {n}"],
   panelStyle: ["「接下来」面板", "“Next” panel"],
   panelStyleSub: ["在顶部显示最近 3 个日子", "Shows the next 3 dates above"],

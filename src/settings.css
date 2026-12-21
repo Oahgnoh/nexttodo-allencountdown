@@ -132,9 +132,10 @@
   display: none;
 }
 
-/* 「接下来」面板样式：卡片里放宿主原生分段控件 */
+/* 「接下来」面板样式：开关行下方用发丝线分隔，卡片里放宿主原生分段控件 */
 .settings-panel-card {
   padding: 12px var(--nt-space);
+  border-top: 0.5px solid var(--nt-outline-variant);
 }
 
 .panel-style-seg {

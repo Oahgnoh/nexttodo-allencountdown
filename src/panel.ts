@@ -8,6 +8,7 @@ import {
   dateStr,
   loadEntries,
   normalizeColor,
+  sortedActiveEntries,
   todayStart,
   upcomingEntries,
 } from "./model";
@@ -16,7 +17,7 @@ import { daysEl } from "./days";
 import { iconEl, normalizeIcon } from "./icons";
 import { syncContext } from "./env";
 import { el } from "./dom";
-import { loadPrefs, savedCustomOrder, savedPanelStyle, savedSort } from "./prefs";
+import { loadPrefs, savedCustomOrder, savedPanelHeader, savedPanelStyle, savedSort } from "./prefs";
 import { installNeutralTokens } from "./neutral";
 
 installNeutralTokens();
@@ -29,6 +30,19 @@ let entries: Entry[] = [];
 let signature: string | null = null;
 
 
+/** 旧宿主没有对话框接口时隐藏入口，避免出现点了没反应的按钮。 */
+function canOpenAll(): boolean {
+  return typeof nt.ui?.dialog === "function";
+}
+
+function openAll() {
+  if (!canOpenAll()) return;
+  try {
+    const p = nt.ui.dialog("all", { title: t("panelTitle") });
+    if (p && typeof p.catch === "function") void p.catch(() => {});
+  } catch {}
+}
+
 function header(): HTMLElement {
   const head = el("div", "panel-head");
   const title = el("div", "panel-title");
@@ -38,24 +52,30 @@ function header(): HTMLElement {
   title.append(icon, el("span", undefined, t("panelTitle")));
   head.append(title);
 
-  // 旧宿主没有对话框接口时不显示「全部」，避免出现点了没反应的入口
-  if (typeof nt.ui?.dialog === "function") {
+  if (canOpenAll()) {
     const all = el("button", "panel-all");
     all.type = "button";
     all.append(document.createTextNode(t("panelAll")), iconEl("chevron-right", 13));
-    all.addEventListener("click", () => {
-      try {
-        const p = nt.ui.dialog("all", { title: t("panelTitle") });
-        if (p && typeof p.catch === "function") void p.catch(() => {});
-      } catch {}
-    });
+    all.addEventListener("click", openAll);
     head.append(all);
   }
   return head;
 }
 
+/** 隐藏标题栏后，列表末尾 / 胶囊右侧的轻量「全部」入口。返回 null 表示没有更多内容可看。 */
+function allLink(total: number, kind: "list" | "pills"): HTMLElement | null {
+  if (!canOpenAll() || total <= 0) return null;
+  const btn = el("button", kind === "list" ? "pf-all" : "ph-all");
+  btn.type = "button";
+  const label = t("panelAllCount", { n: total });
+  btn.setAttribute("aria-label", label);
+  btn.append(document.createTextNode(label), iconEl("chevron-right", 12));
+  btn.addEventListener("click", openAll);
+  return btn;
+}
+
 /** 细线清单：无卡片，发丝线分隔。 */
-function listView(items: { entry: Entry; display: Display }[]): HTMLElement {
+function listView(items: { entry: Entry; display: Display }[], total: number): HTMLElement {
   const wrap = el("div", "pf-list");
   for (const { entry, display } of items) {
     const row = el("div", "pf-row");
@@ -73,11 +93,14 @@ function listView(items: { entry: Entry; display: Display }[]): HTMLElement {
     );
     wrap.append(row);
   }
+  const more = allLink(total, "list");
+  if (more) wrap.append(more);
   return wrap;
 }
 
-/** 胶囊横滑：浅色胶囊一行，可横向滚动。 */
-function pillsView(items: { entry: Entry; display: Display }[]): HTMLElement {
+/** 胶囊横滑：浅色胶囊一行，可横向滚动；隐藏标题时右侧保留「全部」胶囊。 */
+function pillsView(items: { entry: Entry; display: Display }[], total: number): HTMLElement {
+  const line = el("div", "ph-line");
   const row = el("div", "ph-row");
   for (const { entry, display } of items) {
     const pill = el("span", "ph-pill");
@@ -96,7 +119,10 @@ function pillsView(items: { entry: Entry; display: Display }[]): HTMLElement {
     );
     row.append(pill);
   }
-  return row;
+  line.append(row);
+  const more = allLink(total, "pills");
+  if (more) line.append(more);
+  return line;
 }
 
 /** 横滑两端渐隐：只在还有内容可滑的那一侧渐隐，滑到头时该侧恢复清晰。 */
@@ -109,22 +135,30 @@ function syncPillsFade() {
 }
 
 function draw() {
-  const items = upcomingEntries(entries, todayStart(), LIMIT, savedSort(), savedCustomOrder());
+  const today = todayStart();
+  const sortMode = savedSort();
+  const order = savedCustomOrder();
+  const items = upcomingEntries(entries, today, LIMIT, sortMode, order);
   if (!items.length) {
     // 没有即将到来的日子时整块隐藏，宿主按内容高度会让面板完全收起
     document.documentElement.style.display = "none";
     app.replaceChildren();
     return;
   }
+  // 「全部」里含已过与累计项；只有比面板多出内容时才在末尾放入口，避免重复无意义
+  const total = sortedActiveEntries(entries, today, sortMode, order).length;
+  const showHeader = savedPanelHeader();
+  const trailingTotal = !showHeader && total > items.length ? total : 0;
   document.documentElement.style.display = "";
   const page = el("div", "panel-page");
-  page.append(header());
+  if (showHeader) page.append(header());
   if (savedPanelStyle() === "pills") {
-    const row = pillsView(items);
-    row.addEventListener("scroll", syncPillsFade, { passive: true });
-    page.append(row);
+    const line = pillsView(items, trailingTotal);
+    const row = line.querySelector<HTMLElement>(".ph-row");
+    row?.addEventListener("scroll", syncPillsFade, { passive: true });
+    page.append(line);
   } else {
-    page.append(listView(items));
+    page.append(listView(items, trailingTotal));
   }
   app.replaceChildren(page);
   syncPillsFade();
@@ -139,7 +173,7 @@ async function reload(force = false) {
     console.warn("[countdown] 面板读取数据失败", err);
     return;
   }
-  const sig = `${dateStr(todayStart())}|${lang()}|${savedPanelStyle()}|${savedSort()}|${savedCustomOrder().join(",")}|${JSON.stringify(entries)}`;
+  const sig = `${dateStr(todayStart())}|${lang()}|${savedPanelStyle()}|${savedPanelHeader()}|${savedSort()}|${savedCustomOrder().join(",")}|${JSON.stringify(entries)}`;
   if (!force && sig === signature) return;
   signature = sig;
   draw();

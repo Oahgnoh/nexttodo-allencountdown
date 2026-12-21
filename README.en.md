@@ -14,7 +14,7 @@ Main features:
 - **Reminders**: turn Date reminders on or off in plugin Settings and set the default reminder time (09:00 by default); each date can pick any of On the day / 1 day before / 3 days before / 7 days before, or no reminder (new dates default to the day itself). Upcoming reminders are scheduled on a rolling 30-day window (up to 20 per device on phones; repeating and lunar dates roll forward automatically). Tapping a notification or its View button opens that date's details; the web host cannot send notifications, and the phone app catches up when reopened after being closed.
 - **Style**: pick from 60 line icons, 10 colours (including black & white) and circle / rounded-square shapes; follows the host's light / dark theme automatically.
 - **More**: tap a card for details, tap New to add; archived items live in the plugin's Settings page with batch delete.
-- **Up next panel**: the top of Up next shows the 3 nearest upcoming days, switchable between a hairline list and horizontal pills in plugin Settings; tap All to see every day.
+- **Up next panel**: the top of Up next shows the 3 nearest upcoming days, switchable between a hairline list and horizontal pills in plugin Settings; a Show header switch hides the title and the All button, and when hidden a light All N link still sits at the end whenever there is more to see, opening every day.
 - **Data**: stored in the plugin's own space; only Reminders uses the notification permission and no other data is read.
 
 ### Zodiac badge

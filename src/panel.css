@@ -127,6 +127,56 @@
   color: var(--entry-ink, color-mix(in srgb, var(--entry-color, var(--nt-chart-2)) 72%, var(--nt-text)));
 }
 
+/* 隐藏标题栏后的末尾轻入口：整行可点、居中、发丝线分隔，不抢内容 */
+.pf-all {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 100%;
+  min-height: 32px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--nt-radius-small, 10px);
+  background: none;
+  color: var(--nt-primary);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+  transition: background 0.15s;
+}
+
+.pf-all::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 0.5px;
+  background: var(--nt-outline-variant);
+  pointer-events: none;
+}
+
+.pf-all:active {
+  background: var(--nt-press);
+}
+
+.pf-all:focus-visible {
+  outline: 2px solid var(--nt-primary);
+  outline-offset: -2px;
+}
+
+@media (hover: hover) {
+  .pf-all:hover {
+    background: var(--nt-press);
+  }
+}
+
 .pf-name {
   flex: 0 1 auto;
   min-width: 0;
@@ -151,9 +201,19 @@
 }
 
 /* ---------- 胶囊横滑 ---------- */
+/* 胶囊行与右侧「全部」入口并排：入口固定可见，胶囊在左侧渐隐横滑 */
+.ph-line {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
 .ph-row {
   --fade-l: 0px;
   --fade-r: 0px;
+  flex: 1 1 auto;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -235,4 +295,35 @@
 .ph-today {
   font-size: 12px;
   font-weight: 600;
+}
+
+.ph-all {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  height: 30px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 100px;
+  background: var(--nt-press);
+  color: var(--nt-primary);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+  transition: background 0.15s, opacity 0.15s;
+}
+
+.ph-all:active {
+  opacity: 0.72;
+}
+
+.ph-all:focus-visible {
+  outline: 2px solid var(--nt-primary);
+  outline-offset: 2px;
 }
