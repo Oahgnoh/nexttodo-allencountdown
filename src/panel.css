@@ -127,13 +127,13 @@
   color: var(--entry-ink, color-mix(in srgb, var(--entry-color, var(--nt-chart-2)) 72%, var(--nt-text)));
 }
 
-/* 隐藏标题栏后的轻入口：列表右上角无底色箭头，给右侧留出内边距避免压到天数 */
+/* 隐藏标题栏后的轻入口：列表右上角无底色箭头，给右侧留出边距避免压到天数，行间细线也随之收齐 */
 .pf-list {
   position: relative;
 }
 
 .pf-list.has-all .pf-row {
-  padding-right: 28px;
+  margin-right: 28px;
 }
 
 .pf-all {
