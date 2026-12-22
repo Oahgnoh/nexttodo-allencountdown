@@ -5,7 +5,7 @@ Countdown & Anniversary keeps the days that matter in one page — countdowns, a
 Main features:
 
 - **Countdown**: days left until a date, with daily / weekly / monthly / yearly repeats.
-- **Anniversary**: days passed and which anniversary it is, optionally shown as a countdown.
+- **Anniversary**: days passed and which anniversary it is, optionally shown as a countdown; count-up anniversaries can turn on Count start day as day 1, showing day 1 on the start date and day 2 the next day.
 - **Birthday**: days until the next birthday and the age they will turn.
 - **Zodiac badge**: birthdays automatically show a zodiac pill in the sign's own colour on pinned cards and the detail page, hidden together with the Use badges switch.
 - **Lunar calendar**: birthdays and yearly anniversaries can follow the lunar calendar (leap months included); both Gregorian and lunar dates use scroll wheels and ages / anniversaries are computed on the lunar calendar.

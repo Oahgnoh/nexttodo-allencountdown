@@ -34,6 +34,31 @@ export default async function runModelTests(m, i18n, lunar, entryDate, zodiac) {
   eq(displayOf(mk("anniversary", "2024-01-01", "yearly"), T(2025, 1, 1)).captionArg, 1, "周年数=1");
   eq(displayOf(mk("anniversary", "2024-01-01"), T(2024, 1, 10)).captionKey, "accumulated", "非周年=累计");
 
+  // 1b 纪念日正计时「起始日算第 1 天」（仅纪念日正计时，且不改变今天/排序判定）
+  const dayOne = (date, today, repeat = "none", timing = "up") =>
+    displayOf({ ...mk("anniversary", date, repeat, timing), startDayOne: true }, today);
+  eq(dayOne("2024-12-21", T(2024, 12, 21)).number, "1", "起始日为第1天：当天显示1天");
+  eq(dayOne("2024-12-21", T(2024, 12, 21)).captionKey, "accumulated", "起始日为第1天：当天仍按累计展示");
+  eq(dayOne("2024-12-21", T(2024, 12, 21)).sortValue, 0, "起始日为第1天：当天排序仍为今天");
+  eq(dayOne("2024-12-21", T(2024, 12, 22)).number, "2", "起始日为第1天：次日显示2天");
+  eq(
+    dayOne("2024-12-21", T(2024, 12, 22)).sortValue,
+    displayOf(mk("anniversary", "2024-12-21"), T(2024, 12, 22)).sortValue,
+    "起始日为第1天不改变排序值",
+  );
+  eq(dayOne("2024-12-21", T(2024, 12, 20)).captionKey, "notYet", "起始日未到不受第1天影响");
+  const firstYear = dayOne("2024-12-21", T(2025, 12, 21), "yearly");
+  eq([firstYear.number, firstYear.captionKey, firstYear.captionArg], ["366", "years", 1], "年度纪念日天数+1但周年仍为1");
+  eq(displayOf({ ...mk("anniversary", "2024-12-21", "yearly", "down"), startDayOne: true }, T(2024, 12, 22)).number, "1", "倒计时模式忽略起始日第1天");
+  eq(displayOf({ ...mk("countdown", "2024-12-21"), startDayOne: true }, T(2024, 12, 22)).number, "1", "倒数日已过不受第1天影响");
+  const migratedDayOne = m.normalizeEntry({ v: 8, id: "a", type: "anniversary", name: "x", date: "2024-12-21", repeat: "none", timing: "up", startDayOne: true });
+  eq(migratedDayOne.startDayOne, true, "迁移保留纪念日起始日第1天");
+  const migratedOther = m.normalizeEntry({ v: 8, id: "b", type: "countdown", name: "x", date: "2024-12-21", repeat: "none", startDayOne: true });
+  eq(migratedOther.startDayOne, false, "非纪念日不保留起始日第1天");
+  const legacyAnn = m.normalizeEntry({ v: 8, id: "c", type: "anniversary", name: "x", date: "2024-12-21", repeat: "none" });
+  eq(legacyAnn.startDayOne, false, "旧纪念日默认起始日为第0天");
+  eq(newEntry("anniversary", 0).startDayOne, false, "新建纪念日默认起始日为第0天");
+
   // 2 未来纪念日
   const futureAnn = displayOf(mk("anniversary", "2030-01-01"), T(2024, 1, 1));
   eq(futureAnn.number, String((T(2030, 1, 1) - T(2024, 1, 1)) / 86400000), "未来纪念日剩余天数");
@@ -411,6 +436,7 @@ export default async function runModelTests(m, i18n, lunar, entryDate, zodiac) {
       eq(entryDate.entryDateLabel({ ...m.newEntry("countdown", 1), date: "2027-01-01" }), "2027年1月1日", "公历条目日期展示");
     }
     eq(i18n.t("lunarYearOption", { y: 2026 }), "2026年", "农历年份滚轮不带干支");
+    eq(i18n.t("startDayOne"), "起始日算作第 1 天", "表单起始日开关文案");
     eq([i18n.solarYearOption(2026), i18n.solarMonthOption(12), i18n.solarDayOption(8)], ["2026年", "12月", "8日"], "公历滚轮选项中文");
     if (zodiac) {
       const z = (mo, d) => zodiac.zodiacOf(T(2026, mo, d)).id;

@@ -41,6 +41,8 @@ export interface Entry {
   date: string;
   repeat: Repeat;
   timing: Timing;
+  /** 纪念日正计时是否把起始日算作第 1 天；关闭时起始日为第 0 天。 */
+  startDayOne: boolean;
   pinned: boolean;
   archived: boolean;
   badge: BadgeTone;
@@ -112,6 +114,7 @@ function migrate(e: Entry): Entry {
     repeat,
     // 倒计时（距下一次周年）只对每年重复的纪念日有意义，其余一律归正计时
     timing: e.type === "anniversary" && repeat === "yearly" && e.timing === "down" ? "down" : "up",
+    startDayOne: e.type === "anniversary" && (e as Partial<Entry>).startDayOne === true,
     pinned: e.pinned === true,
     archived: e.archived === true,
     badge: normalizeBadge(e.badge),
@@ -153,8 +156,8 @@ function normalizeLunar(raw: unknown, base: Date): LunarDate | null {
   return { month, day: Math.min(day, maxDay), leap };
 }
 
-/** 存储格式版本：v5 增加备注 note 与归档 archived；v6 增加徽章配色 badge；v7 增加农历重复 lunar；v8 增加多档提醒 remind。 */
-export const ENTRY_SCHEMA = 8;
+/** 存储格式版本：v5 增加备注 note 与归档 archived；v6 增加徽章配色 badge；v7 增加农历重复 lunar；v8 增加多档提醒 remind；v9 增加纪念日起始日计法 startDayOne。 */
+export const ENTRY_SCHEMA = 9;
 
 /** 写出存储时的字段清单集中在这里，避免 saveEntry 与 migrate 各维护一份。 */
 function toStored(e: Entry) {
@@ -170,6 +173,7 @@ function toStored(e: Entry) {
     date: e.date,
     repeat: e.repeat,
     timing: e.timing,
+    startDayOne: e.startDayOne === true,
     pinned: e.pinned,
     archived: e.archived,
     badge: normalizeBadge(e.badge),
@@ -264,6 +268,7 @@ export function newEntry(type: EntryType, order: number): Entry {
     // 生日与纪念日新建默认每年重复（纪念日按周年），倒数日默认不重复
     repeat: type === "birthday" || type === "anniversary" ? "yearly" : "none",
     timing: "up",
+    startDayOne: false,
     pinned: false,
     archived: false,
     badge: "porcelain",
@@ -433,8 +438,19 @@ export function displayOf(e: Entry, today: Date): Display {
     }
     const lunarYears = isLunarEntry(e) ? lunarFullYears(e, today) : null;
     const years = repeat === "yearly" ? (lunarYears ?? fullYears(base, today)) : 0;
-    const captionKey: Display["captionKey"] = years > 0 ? "years" : accumulated === 0 ? "today" : "accumulated";
+    // 起始日算第 1 天只影响正计时的显示天数；今天/已过的分组与排序仍按原始日期差，避免起始日当天被归入已过
+    const inclusive = e.startDayOne === true && e.timing === "up";
+    const captionKey: Display["captionKey"] = years > 0 ? "years" : accumulated === 0 && !inclusive ? "today" : "accumulated";
     if (accumulated === 0) {
+      if (inclusive) {
+        return {
+          number: "1",
+          captionKey,
+          captionArg: years > 0 ? years : undefined,
+          target: base,
+          sortValue: 0,
+        };
+      }
       return {
         number: "",
         captionKey,
@@ -444,7 +460,7 @@ export function displayOf(e: Entry, today: Date): Display {
       };
     }
     return {
-      number: String(accumulated),
+      number: String(accumulated + (inclusive ? 1 : 0)),
       captionKey,
       captionArg: years > 0 ? years : undefined,
       target: base,

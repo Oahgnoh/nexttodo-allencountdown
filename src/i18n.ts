@@ -120,6 +120,7 @@ const DICT: Record<string, Pair> = {
   timing: ["计时方式", "Timing"],
   timingUp: ["正计时", "Count up"],
   timingDown: ["倒计时", "Count down"],
+  startDayOne: ["起始日算作第 1 天", "Count start day as day 1"],
   turning: ["将满 {n} 岁", "Turning {n}"],
   color: ["颜色", "Color"],
   colorBlue: ["蓝色", "Blue"],

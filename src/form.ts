@@ -110,7 +110,7 @@ function onEnter(node: HTMLElement, fn: () => void) {
  */
 /** 表单可编辑字段的快照：用于判断用户是否改过内容，避免误关时静默丢失。 */
 function fieldKey(e: Entry): string {
-  return JSON.stringify([e.name, e.note, e.date, e.lunar, e.type, e.repeat, e.timing, e.icon, e.color, e.shape, e.badge, e.remind]);
+  return JSON.stringify([e.name, e.note, e.date, e.lunar, e.type, e.repeat, e.timing, e.startDayOne, e.icon, e.color, e.shape, e.badge, e.remind]);
 }
 
 export function showForm(opts: FormSheetOptions): FormSheet {
@@ -124,6 +124,7 @@ export function showForm(opts: FormSheetOptions): FormSheet {
   draft.color = normalizeColor(draft.color, draft.type);
   draft.shape = isNew ? savedShape() : normalizeShape(draft.shape);
   draft.badge = normalizeBadge(draft.badge);
+  draft.startDayOne = draft.startDayOne === true;
   draft.remind = normalizeRemind(draft.remind);
   const title = t(isNew ? `create${cap(draft.type)}` : `edit${cap(draft.type)}`);
 
@@ -754,6 +755,7 @@ export function showForm(opts: FormSheetOptions): FormSheet {
   // 计时方式行先占位声明，供「重复」变更时联动显隐
   let timingRow: HTMLElement | undefined;
   let timingValue: HTMLElement | undefined;
+  let startRowRef: HTMLElement | undefined;
 
   // 农历纪念日只能按农历每年重复，文案与选项都显示「每年（农历）」
   const repeatDisplay = (r: Repeat) =>
@@ -826,6 +828,8 @@ export function showForm(opts: FormSheetOptions): FormSheet {
         if (picked) {
           draft.timing = picked as Timing;
           if (timingValue) timingValue.textContent = t(`timing${cap(picked)}`);
+          syncStartRow();
+          updateSummary();
         }
       } catch {
         // 取消或不可用：保持原值
@@ -834,17 +838,37 @@ export function showForm(opts: FormSheetOptions): FormSheet {
       }
     });
     fields.append(timingRow);
+
+    // 起始日计法只对纪念日正计时生效：倒计时隐藏该项，切回正计时时恢复原选择
+    const startRow = ntEl("nt-row", "field-row start-row");
+    const startMain = el("span", "field-main");
+    const startIcon = el("span", "field-icon");
+    startIcon.append(iconEl("flag", 20));
+    startMain.append(startIcon, el("span", "field-label", t("startDayOne")));
+    const startSwitch = ntEl("nt-switch", "start-switch") as HTMLInputElement;
+    startSwitch.slot = "end";
+    startSwitch.checked = draft.startDayOne;
+    startSwitch.setAttribute("aria-label", t("startDayOne"));
+    startSwitch.addEventListener("change", () => {
+      draft.startDayOne = startSwitch.checked;
+      updateSummary();
+    });
+    startRow.append(startMain, startSwitch);
+    fields.append(startRow);
+    startRowRef = startRow;
+  }
+  function syncStartRow() {
+    if (startRowRef) startRowRef.hidden = draft.timing !== "up";
   }
   function syncTimingRow() {
     if (!timingRow) return;
     const show = draft.repeat === "yearly";
     timingRow.hidden = !show;
-    // 宿主按 :last-of-type 给字段组最后一行圆角；隐藏的计时方式行仍占最后位置，需手动补上底部圆角
-    fields.classList.toggle("timing-hidden", !show);
     if (!show && draft.timing !== "up") {
       draft.timing = "up";
       if (timingValue) timingValue.textContent = t("timingUp");
     }
+    syncStartRow();
   }
   syncTimingRow();
 

@@ -1809,6 +1809,9 @@ html[data-scheme="dark"] .picker-overlay {
 .field-row[hidden] {
   display: none;
 }
+.start-switch {
+  flex: none;
+}
 /* 提醒多选行：标签 + 当前策略提示，下方一排可多选的胶囊；始终是字段组最后一行，自动继承底部圆角 */
 .remind-inner {
   display: flex;
