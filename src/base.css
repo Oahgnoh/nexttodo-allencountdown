@@ -143,6 +143,11 @@ input:focus-visible,
   color: var(--entry-ink, color-mix(in srgb, var(--entry-color, var(--nt-chart-2)) 68%, var(--nt-text)));
 }
 
+/* 大圆角方形：与置顶卡、详情头像、表单预览保持同一比例 */
+.icon-badge[data-shape="rounded"] {
+  border-radius: 32%;
+}
+
 /* ---------- 删除后的内联撤销条 ---------- */
 .undo-host {
   position: fixed;
