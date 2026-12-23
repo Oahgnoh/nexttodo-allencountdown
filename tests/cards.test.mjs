@@ -39,54 +39,112 @@ export default async function runCardTests(m, cards, i18n) {
     const build = (entries, today, mode = "timeAsc", order = []) => cards.buildCard(entries, today, mode, order);
     const today = D(2024, 12, 22);
 
-    // 1) 倒数日未到：日子名 + 还剩，大字天数，下方日期
-    eq(build([mk()], today), { title: "跨年旅行 · 还剩", value: "3天", text: "12月25日" }, "倒数日生成卡片");
-    eq(build([mk({ date: "2024-12-23" })], today), { title: "跨年旅行 · 还剩", value: "1天", text: "12月23日" }, "剩余 1 天");
+    // 1) 倒数日未到：完整日期（含星期），无备注无重复时回退单行
+    eq(build([mk()], today), { title: "跨年旅行 · 还剩", value: "3天", text: "2024年12月25日 周三" }, "倒数日生成完整日期卡片");
+    eq(build([mk({ date: "2024-12-23" })], today), { title: "跨年旅行 · 还剩", value: "1天", text: "2024年12月23日 周一" }, "剩余 1 天");
 
-    // 2) 就是今天：大字留空，下方仍是日期
-    eq(build([mk({ date: "2024-12-22" })], today), { title: "跨年旅行 · 就是今天", text: "12月22日" }, "当天显示就是今天");
-
-    // 3) 纪念日累计与周年
+    // 2) 有备注：第 2 行优先显示备注，多行与多余空白压平为单行
     eq(
-      build([mk({ type: "anniversary", date: "2024-09-15", repeat: "none" })], today),
-      { title: "跨年旅行 · 已经", value: "98天", text: "9月15日" },
-      "非每年重复纪念日显示累计天数与日期",
+      build([mk({ note: "机票已订好，酒店待确认" })], today),
+      { title: "跨年旅行 · 还剩", value: "3天", text: "2024年12月25日 周三\n机票已订好，酒店待确认" },
+      "有备注时第 2 行显示备注",
     );
     eq(
-      build([mk({ type: "anniversary", date: "2023-12-22", repeat: "yearly" })], today),
-      { title: "跨年旅行 · 已经", value: "366天", text: "第 1 周年" },
-      "年度纪念日周年当天显示第 N 周年",
+      build([mk({ note: "机票已订好\n  酒店待确认" })], today).text,
+      "2024年12月25日 周三\n机票已订好 酒店待确认",
+      "备注中的换行与多余空白被压平",
+    );
+
+    // 3) 没填备注：第 2 行回退到重复周期
+    eq(
+      build([mk({ repeat: "yearly" })], today).text,
+      "2024年12月25日 周三\n每年",
+      "无备注时回退到重复周期",
+    );
+    eq(
+      build([mk({ type: "birthday", date: "2024-12-25" })], today).text,
+      "2024年12月25日 周三\n每年",
+      "生日无备注时回退到每年",
+    );
+    eq(
+      build([mk({ type: "birthday", date: "2024-12-25", note: "记得订蛋糕" })], today).text,
+      "2024年12月25日 周三\n记得订蛋糕",
+      "生日备注优先于重复周期",
+    );
+
+    // 4) 农历：第 1 行农历 + 对应公历，第 2 行备注优先、无备注回退农历重复
+    const lunarBirthday = (note = "") => mk({
+      type: "birthday",
+      name: "妈妈的生日",
+      date: "2025-01-09",
+      lunar: { month: 12, day: 10, leap: false },
+      note,
+    });
+    eq(
+      build([lunarBirthday("记得提前订蛋糕")], today),
+      { title: "妈妈的生日 · 还剩", value: "18天", text: "农历腊月初十 · 1月9日\n记得提前订蛋糕" },
+      "农历生日显示农历与公历并优先备注",
+    );
+    eq(
+      build([lunarBirthday()], today).text,
+      "农历腊月初十 · 1月9日\n每年（农历）",
+      "农历生日无备注时回退到农历重复",
+    );
+
+    // 5) 就是今天：大字留空，下方仍是完整日期
+    eq(build([mk({ date: "2024-12-22" })], today), { title: "跨年旅行 · 就是今天", text: "2024年12月22日 周日" }, "当天显示就是今天");
+
+    // 6) 纪念日累计与周年
+    eq(
+      build([mk({ type: "anniversary", date: "2024-09-15", repeat: "none" })], today),
+      { title: "跨年旅行 · 已经", value: "98天", text: "2024年9月15日 周日" },
+      "非每年重复纪念日显示累计天数与完整日期",
+    );
+    eq(
+      build([mk({ type: "anniversary", date: "2023-12-22", repeat: "yearly", note: "一起走过的第一年" })], today),
+      { title: "跨年旅行 · 已经", value: "366天", text: "2023年12月22日 周五 · 第 1 周年\n一起走过的第一年" },
+      "年度纪念日周年当天显示第 N 周年与备注",
+    );
+    eq(
+      build([mk({ type: "anniversary", date: "2023-12-22", repeat: "yearly" })], today).text,
+      "2023年12月22日 周五 · 第 1 周年\n每年（周年）",
+      "周年当天无备注时回退到周年重复",
     );
     eq(
       build([mk({ type: "anniversary", date: "2024-12-21", repeat: "none", startDayOne: true })], today),
-      { title: "跨年旅行 · 已经", value: "2天", text: "12月21日" },
+      { title: "跨年旅行 · 已经", value: "2天", text: "2024年12月21日 周六" },
       "起始日算第 1 天在卡片上生效",
     );
 
-    // 4) 只取主页排序后的第一条：置顶优先、跟随排序方式
+    // 7) 只取主页排序后的第一条：置顶优先、跟随排序方式
     const a = mk({ id: "a", name: "近的", date: "2024-12-23", order: 1 });
     const b = mk({ id: "b", name: "置顶远的", date: "2025-01-10", pinned: true, order: 2 });
     eq(build([a, b], today).title, "置顶远的 · 还剩", "置顶条目优先成为最近日子");
-    eq(build([a, b], today).text, "1月10日", "置顶条目日期不带名字");
-    eq(build([mk({ id: "x", name: "甲", date: "2024-12-23", order: 1 }), mk({ id: "y", name: "乙", date: "2024-12-24", order: 2 })], today, "timeDesc").title, "乙 · 还剩", "时间倒序时卡片跟随排序");
+    eq(build([a, b], today).text, "2025年1月10日 周五", "置顶条目日期不带名字");
+    eq(build([mk({ id: "x", name: "甲", date: "2024-12-23" }), mk({ id: "y", name: "乙", date: "2024-12-24" })], today, "timeDesc").title, "乙 · 还剩", "时间倒序时卡片跟随排序");
     eq(build([mk({ id: "x", name: "甲", date: "2024-12-23" }), mk({ id: "y", name: "乙", date: "2024-12-24" })], today, "custom", ["y", "x"]).title, "乙 · 还剩", "自定义排序时卡片跟随顺序");
 
-    // 5) 无即将到来的日子 / 归档 / 已过
-    eq(build([mk({ date: "2024-12-20" })], today), { title: "跨年旅行 · 已经", value: "2天", text: "12月20日" }, "只剩已过日子时显示最近一个累计日子");
+    // 8) 无即将到来的日子 / 归档 / 已过
+    eq(build([mk({ date: "2024-12-20" })], today), { title: "跨年旅行 · 已经", value: "2天", text: "2024年12月20日 周五" }, "只剩已过日子时显示最近一个累计日子");
     eq(build([mk({ archived: true })], today), null, "归档条目不发布卡片");
     eq(build([], today), null, "无条目时返回 null");
 
-    // 6) 字段长度上限保护：长名字先截断，title 不超过 20 字
-    const long = build([mk({ name: "很长的名字".repeat(60) })], today);
+    // 9) 字段长度上限保护：长名字先截断，title 不超过 20 字，text 不超过 200 字
+    const long = build([mk({ name: "很长的名字".repeat(60), note: "很长的备注".repeat(100) })], today);
     eq([[...long.title].length <= 20, [...long.value].length <= 12, [...long.text].length <= 200], [true, true, true], "超长文本被截断到宿主字段上限内");
     eq(long.title.endsWith(" · 还剩"), true, "长名字截断后仍保留描述字样");
 
-    // 7) 英文文案
+    // 10) 英文文案
     globalThis.nt.context = { language: "en" };
-    eq(build([mk()], today), { title: "跨年旅行 · In", value: "3 days", text: "Dec 25" }, "英文卡片文案");
+    eq(
+      build([mk({ note: "Flights booked" })], today),
+      { title: "跨年旅行 · In", value: "3 days", text: "Wed, Dec 25, 2024\nFlights booked" },
+      "英文卡片文案",
+    );
     eq(build([mk({ date: "2024-12-23" })], today).value, "1 day", "英文剩余 1 天单数");
-    eq(build([mk({ date: "2024-12-22" })], today), { title: "跨年旅行 · Today", text: "Dec 22" }, "英文当天文案");
-    eq(build([mk({ type: "anniversary", date: "2023-12-22", repeat: "yearly" })], today).text, "Year 1", "英文周年文案");
+    eq(build([mk({ date: "2024-12-22" })], today), { title: "跨年旅行 · Today", text: "Sun, Dec 22, 2024" }, "英文当天文案");
+    eq(build([mk({ repeat: "yearly" })], today).text, "Wed, Dec 25, 2024\nYearly", "英文无备注回退重复周期");
+    eq(build([mk({ type: "anniversary", date: "2023-12-22", repeat: "yearly" })], today).text, "Fri, Dec 22, 2023 · Year 1\nYearly (anniversary)", "英文周年文案");
     eq(build([mk({ type: "anniversary", date: "2024-12-21" })], today).value, "1 day", "英文累计天数单数");
     eq(i18n.t("cardStatusOn", { content: "A · B" }), "Card: A · B", "设置页卡片状态文案");
   } finally {

@@ -4,11 +4,22 @@ import type { Card } from "@nexttodo/plugin";
 import {
   type Display,
   type Entry,
+  effectiveRepeat,
+  isLunarEntry,
   loadEntries,
   sortedActiveEntries,
   todayStart,
 } from "./model";
-import { dayUnit, lang, shortDateLabel, t } from "./i18n";
+import {
+  dayUnit,
+  formatFormDate,
+  lang,
+  lunarDayName,
+  lunarMonthName,
+  repeatLabel,
+  shortDateLabel,
+  t,
+} from "./i18n";
 import { loadPrefs, savedCardEnabled, savedCustomOrder, savedSort } from "./prefs";
 
 /** 本插件只发布一张卡，名字固定，便于差量更新与撤下。 */
@@ -30,6 +41,32 @@ function verbOf(d: Display): string {
     return t("cardVerbPassed");
   }
   return t("cardVerbLeft");
+}
+
+/** 下方说明第 1 行：完整日期与星期；农历条目显示农历及对应公历；周年当天补「第 N 周年」。 */
+function dateLine(e: Entry, d: Display): string {
+  let line: string;
+  if (isLunarEntry(e) && e.lunar) {
+    const lunar = `${lunarMonthName(e.lunar.month, e.lunar.leap)}${lunarDayName(e.lunar.day)}`;
+    line = lang() === "zh"
+      ? `农历${lunar} · ${shortDateLabel(d.target)}`
+      : `Lunar ${lunar} · ${shortDateLabel(d.target)}`;
+  } else {
+    line = formatFormDate(d.target);
+  }
+  if (d.captionKey === "years" && d.captionArg) {
+    line += ` · ${t("cardYearOf", { n: d.captionArg })}`;
+  }
+  return line;
+}
+
+/** 下方说明第 2 行：优先用户备注，未填时回退到重复 / 农历；都没有则留空。 */
+function detailLine(e: Entry): string {
+  const note = e.note.trim().replace(/\s+/g, " ");
+  if (note) return note;
+  if (isLunarEntry(e)) return t("repeatYearlyLunar");
+  const repeat = effectiveRepeat(e);
+  return repeat === "none" ? "" : repeatLabel(repeat, e.type);
 }
 
 /** 由主页排序后的第一条（置顶优先、再按当前排序；与「接下来」面板一致）生成卡片内容；没有条目时不发布。 */
@@ -54,10 +91,8 @@ export function buildCard(
     ? undefined
     : `${d.number}${lang() === "zh" ? "" : " "}${dayUnit(d.number)}`;
 
-  // 下方说明：日期（周年当天用「第 N 周年」），日子名已提到左上角，这里不再重复
-  const text = d.captionKey === "years" && d.captionArg
-    ? t("cardYearOf", { n: d.captionArg })
-    : shortDateLabel(d.target);
+  // 下方说明：第 1 行完整日期，第 2 行优先备注、无备注回退重复 / 农历
+  const text = clamp([dateLine(entry, d), detailLine(entry)].filter(Boolean).join("\n"), TEXT_MAX);
 
   return {
     title: clamp(title, TITLE_MAX),
