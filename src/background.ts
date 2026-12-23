@@ -1,6 +1,7 @@
 /** 插件后台：滚动补排近 30 天内的日期提醒，并接收通知点击 / 按钮事件。 */
 
 import { TAP_KEY, entryIdFromNoticeId, syncReminders } from "./reminders";
+import { syncCards } from "./cards";
 
 /** 通知点击（点通知本身 action 为 null，点「查看」按钮为 open）：记下条目，等主页打开时直达详情。 */
 nt.on("notification", ({ id }) => {
@@ -29,6 +30,7 @@ function maybeSync(force = false): void {
   lastDay = day;
   lastSync = now;
   void syncReminders();
+  void syncCards();
 }
 
 // 后台启动、跨天、回到前台、重新联网或语言变化时重新对一遍排程；差量同步没有变化时不写通知。

@@ -132,6 +132,16 @@
   display: none;
 }
 
+/* 插件卡片状态行：与提醒排程状态同一视觉规格 */
+.settings-card-status {
+  margin: 0;
+  padding: 0 var(--nt-space) 12px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--nt-text-variant);
+  overflow-wrap: anywhere;
+}
+
 /* 「接下来」面板样式：开关行下方用发丝线分隔，卡片里放宿主原生分段控件 */
 .settings-panel-card {
   padding: 12px var(--nt-space);

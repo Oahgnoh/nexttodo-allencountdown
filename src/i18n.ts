@@ -282,6 +282,21 @@ const DICT: Record<string, Pair> = {
   remindNotifBefore: ["{name} · 还有 {n} 天", "{name} · {n} days left"],
   remindNotifBody: ["{date} · {type}", "{date} · {type}"],
   remindActionOpen: ["查看", "View"],
+  cardTitle: ["倒数纪念日", "Countdown"],
+  cardSectionTitle: ["插件卡片", "Plugin card"],
+  cardSectionSub: ["把最近的一个日子显示在手机小组件与电脑菜单栏的「插件卡片」中", "Show the nearest day in the phone widget and desktop menu bar's plugin cards"],
+  cardSwitch: ["发布插件卡片", "Publish plugin card"],
+  cardSwitchSub: ["在系统小组件和其他插件页面展示最近的日子", "Show the nearest day on system widgets and other plugins' pages"],
+  cardUnsupported: ["当前宿主不支持插件卡片", "Plugin cards aren't available on this host"],
+  cardStatusOff: ["插件卡片已关闭", "Plugin card is off"],
+  cardStatusNone: ["还没有任何日子，卡片已撤下", "No dates yet, card taken down"],
+  cardStatusOn: ["卡片内容：{value} · {name}", "Card: {value} · {name}"],
+  cardToday: ["就是今天", "Today"],
+  cardDaysLeft: ["还有 {n} 天", "{n} days left"],
+  cardDaysLeftOne: ["还有 1 天", "1 day left"],
+  cardDaysPassed: ["已经 {n} 天", "{n} days"],
+  cardDaysPassedOne: ["已经 1 天", "1 day"],
+  cardYearOf: ["第 {n} 周年", "Year {n}"],
 };
 
 const MONTHS_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];

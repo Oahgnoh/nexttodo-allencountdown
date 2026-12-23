@@ -18,11 +18,13 @@ import { entryDateLabel } from "./entry-date";
 import {
   loadPrefs,
   normalizeRemindTime,
+  savedCardEnabled,
   savedPanelHeader,
   savedPanelStyle,
   savedRemindEnabled,
   savedRemindTime,
   savedUseBadge,
+  saveCardEnabled,
   savePanelHeader,
   savePanelStyle,
   saveRemindEnabled,
@@ -32,6 +34,7 @@ import {
   PANEL_STYLES,
 } from "./prefs";
 import { REMIND_MAX, reminderStatus, syncReminders } from "./reminders";
+import { cardStatus, syncCards } from "./cards";
 import { iconEl, normalizeIcon } from "./icons";
 import { syncContext } from "./env";
 import { cap, el, ntEl } from "./dom";
@@ -59,6 +62,8 @@ let loadFailed = false;
 let selectionSync: (() => void) | null = null;
 /** 重绘提醒区块后登记的排程状态刷新函数。 */
 let refreshReminderStatus: (() => Promise<void>) | null = null;
+/** 重绘卡片区块后登记的卡片状态刷新函数。 */
+let refreshCardStatus: (() => Promise<void>) | null = null;
 
 function runSelectionSync() {
   if (selectionSync) selectionSync();
@@ -299,6 +304,50 @@ function reminderSection(): HTMLElement {
     if (next !== time.value) time.value = next;
     saveRemindTime(next);
     void applyAndSync();
+  });
+  void refreshStatus();
+  return section;
+}
+
+/** 插件卡片：把最近一个日子发布给系统小组件与其他插件页面显示。 */
+function cardSection(): HTMLElement {
+  const section = el("section", "settings-section");
+  section.append(sectionHead(t("cardSectionTitle")));
+  section.append(el("p", "settings-sub", t("cardSectionSub")));
+  const card = el("div", "settings-card");
+
+  const switchRow = el("label", "settings-switch-row");
+  const switchMain = el("div", "settings-switch-main");
+  switchMain.append(
+    el("span", "settings-row-name", t("cardSwitch")),
+    el("span", "settings-row-meta", t("cardSwitchSub")),
+  );
+  const sw = ntEl("nt-switch", "settings-switch") as HTMLInputElement;
+  sw.checked = savedCardEnabled();
+  switchRow.append(switchMain, sw);
+  card.append(switchRow);
+
+  const status = el("p", "settings-card-status");
+  card.append(status);
+  section.append(card);
+
+  async function refreshStatus() {
+    if (!status.isConnected) return;
+    const st = await cardStatus();
+    if (!status.isConnected) return;
+    status.textContent = !st.supported
+      ? t("cardUnsupported")
+      : !st.enabled
+        ? t("cardStatusOff")
+        : !st.card
+          ? t("cardStatusNone")
+          : t("cardStatusOn", { value: st.card.value ?? "", name: st.card.text ?? "" });
+  }
+  refreshCardStatus = refreshStatus;
+
+  sw.addEventListener("change", () => {
+    saveCardEnabled(sw.checked);
+    void syncCards().then(refreshStatus);
   });
   void refreshStatus();
   return section;
@@ -585,9 +634,11 @@ function batchSection(): HTMLElement {
 function draw() {
   selectionSync = null;
   refreshReminderStatus = null;
+  refreshCardStatus = null;
   const scrollY = window.scrollY;
   const page = el("div", "settings-page");
   page.append(panelSection());
+  page.append(cardSection());
   page.append(reminderSection());
   page.append(badgeSection());
   page.append(backupSection());
@@ -632,6 +683,9 @@ async function reload(): Promise<boolean> {
   // 条目变化（删除 / 归档 / 导入）后重排提醒，并刷新区块里的排程状态
   void syncReminders().then(() => {
     if (refreshReminderStatus) return refreshReminderStatus();
+  });
+  void syncCards().then(() => {
+    if (refreshCardStatus) return refreshCardStatus();
   });
   return true;
 }

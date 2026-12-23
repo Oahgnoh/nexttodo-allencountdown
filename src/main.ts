@@ -61,6 +61,7 @@ import {
 } from "./prefs";
 import { installNeutralTokens } from "./neutral";
 import { syncReminders, takeReminderTap } from "./reminders";
+import { syncCards } from "./cards";
 
 installNeutralTokens();
 
@@ -1672,6 +1673,7 @@ async function runReload(opts: { keepScroll?: boolean }): Promise<boolean> {
     entries = next;
     // 条目有变化时立即重排本设备的提醒（后台也会滚动补排，这里让编辑后马上生效）
     void syncReminders();
+    void syncCards();
     if (detail) {
       const found = entries.find((x) => x.id === detail!.id);
       if (found) detail = found;

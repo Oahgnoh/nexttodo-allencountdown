@@ -6,7 +6,7 @@ import { createRequire } from "node:module";
 import ts from "typescript";
 
 const dir = mkdtempSync(join(tmpdir(), "countdown-test-"));
-for (const name of ["icons", "lunar", "model", "i18n", "entry-date", "zodiac", "prefs", "reminders"]) {
+for (const name of ["icons", "lunar", "model", "i18n", "entry-date", "zodiac", "prefs", "reminders", "cards"]) {
   const src = readFileSync(new URL(`../src/${name}.ts`, import.meta.url), "utf8");
   const out = ts.transpileModule(src, {
     compilerOptions: {
@@ -32,8 +32,11 @@ const entryDate = require(join(dir, "entry-date.js"));
 const zodiac = require(join(dir, "zodiac.js"));
 const prefs = require(join(dir, "prefs.js"));
 const reminders = require(join(dir, "reminders.js"));
+const cards = require(join(dir, "cards.js"));
 const { default: runModelTests } = await import("./model.test.mjs");
 const { default: runReminderTests } = await import("./reminders.test.mjs");
+const { default: runCardTests } = await import("./cards.test.mjs");
 const okModel = await runModelTests(model, i18n, lunar, entryDate, zodiac);
 const okReminders = await runReminderTests(model, reminders, i18n, lunar, prefs);
-process.exit(okModel && okReminders ? 0 : 1);
+const okCards = await runCardTests(model, cards, i18n);
+process.exit(okModel && okReminders && okCards ? 0 : 1);
