@@ -1,59 +1,86 @@
-/** 插件卡片：把「最近一个日子」发布给系统小组件与其他插件页面显示（接口 1.5 nt.cards）。 */
+/** 插件卡片：把主页排序后的前三条日子发布给系统小组件与其他插件页面显示（接口 1.5 nt.cards）。 */
 
 import type { Card } from "@nexttodo/plugin";
 import {
+  type Display,
   type Entry,
   loadEntries,
   sortedActiveEntries,
   todayStart,
 } from "./model";
-import { shortDateLabel, t } from "./i18n";
+import { t } from "./i18n";
 import { loadPrefs, savedCardEnabled, savedCustomOrder, savedSort } from "./prefs";
 
 /** 本插件只发布一张卡，名字固定，便于差量更新与撤下。 */
 export const CARD_NAME = "next";
 
+/** 与主页「接下来」面板一致，展示前三条。 */
+export const CARD_ROWS = 3;
+
 /** 宿主字段上限，超出会被拒绝，这里先截断保证安全。 */
 const TITLE_MAX = 20;
-const VALUE_MAX = 12;
 const TEXT_MAX = 200;
+const HTML_MAX = 4096;
 
 function clamp(s: string, max: number): string {
   return [...s].length <= max ? s : [...s].slice(0, max).join("");
 }
 
-/** 由主页排序后的第一条（置顶优先、再按当前排序；与「接下来」面板一致）生成卡片内容；没有条目时不发布。 */
+function esc(s: string): string {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+interface CardRow {
+  name: string;
+  status: string;
+}
+
+/** 单条日子的卡片短语，与主页卡片的数字/文案口径一致。 */
+function rowStatus(d: Display): string {
+  if (d.captionKey === "years" && d.captionArg) return t("cardYearOf", { n: d.captionArg });
+  if (d.captionKey === "today") return t("cardToday");
+  if (d.captionKey === "accumulated" || d.captionKey === "elapsed") {
+    return d.number === "1" ? t("cardDaysPassedOne") : t("cardDaysPassed", { n: d.number });
+  }
+  return d.number === "1" ? t("cardDaysLeftOne") : t("cardDaysLeft", { n: d.number });
+}
+
+/** 自绘内容：只画三条日子，不画标题行；有 html 时宿主只画它，因此左上角不会出现插件标题。 */
+function buildHtml(rows: CardRow[]): string {
+  const lines = rows
+    .map(({ name, status }) =>
+      `<div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;line-height:1.5">` +
+      `<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(name)}</span>` +
+      `<span style="white-space:nowrap"><b>${esc(status)}</b></span></div>`,
+    )
+    .join("");
+  return `<div style="display:flex;flex-direction:column;gap:6px">${lines}</div>`;
+}
+
+/**
+ * 由主页排序后的前三条（置顶优先、再按当前排序）生成卡片内容；没有条目时不发布。
+ * title 必填且手机「插件卡片」小组件不画 html，因此用第一条日子名代替插件名，
+ * 桌面卡片视图与其他插件页面则通过 html 只画三条日子，不留左上角标题。
+ */
 export function buildCard(
   entries: Entry[],
   today: Date,
   mode: "custom" | "timeAsc" | "timeDesc",
   customOrder: string[],
 ): Card | null {
-  const first = sortedActiveEntries(entries, today, mode, customOrder)[0];
-  if (!first) return null;
-  const { entry, display } = first;
-  const d = display;
+  const rows: CardRow[] = sortedActiveEntries(entries, today, mode, customOrder)
+    .slice(0, CARD_ROWS)
+    .map(({ entry, display }) => ({ name: clamp(entry.name, 24), status: rowStatus(display) }));
+  if (!rows.length) return null;
 
-  let value: string;
-  if (d.captionKey === "today") {
-    value = t("cardToday");
-  } else if (d.captionKey === "accumulated" || d.captionKey === "years" || d.captionKey === "elapsed") {
-    value = d.number === "1" ? t("cardDaysPassedOne") : t("cardDaysPassed", { n: d.number });
-  } else {
-    value = d.number === "1" ? t("cardDaysLeftOne") : t("cardDaysLeft", { n: d.number });
-  }
-
-  // 周年当天用「第 N 周年」替代日期，与设计稿一致；其余显示「日子名 · 日期」
-  const detail = d.captionKey === "years" && d.captionArg
-    ? t("cardYearOf", { n: d.captionArg })
-    : shortDateLabel(d.target);
-  const text = `${entry.name} · ${detail}`;
-
-  return {
-    title: clamp(t("cardTitle"), TITLE_MAX),
-    value: clamp(value, VALUE_MAX),
-    text: clamp(text, TEXT_MAX),
+  const text = clamp(rows.map((r) => `${r.name} · ${r.status}`).join("\n"), TEXT_MAX);
+  const html = buildHtml(rows);
+  const card: Card = {
+    title: clamp(rows[0].name, TITLE_MAX) || "·",
+    text,
   };
+  if (new TextEncoder().encode(html).length <= HTML_MAX) card.html = html;
+  return card;
 }
 
 /** 宿主是否支持插件卡片（接口 1.5 起）。 */

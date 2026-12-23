@@ -140,6 +140,7 @@
   line-height: 1.5;
   color: var(--nt-text-variant);
   overflow-wrap: anywhere;
+  white-space: pre-line;
 }
 
 /* 「接下来」面板样式：开关行下方用发丝线分隔，卡片里放宿主原生分段控件 */

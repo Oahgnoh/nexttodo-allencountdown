@@ -341,7 +341,7 @@ function cardSection(): HTMLElement {
         ? t("cardStatusOff")
         : !st.card
           ? t("cardStatusNone")
-          : t("cardStatusOn", { value: st.card.value ?? "", name: st.card.text ?? "" });
+          : t("cardStatusOn", { text: st.card.text ?? "" });
   }
   refreshCardStatus = refreshStatus;
 
