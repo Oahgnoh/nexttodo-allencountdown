@@ -5,8 +5,6 @@
 .dwrap {
   height: 100%;
   container-type: inline-size;
-  /* 宿主卡片页的 --nt-font 在部分安卓 WebView 解析不到会退回衬线体，这里显式声明无衬线栈 */
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", Roboto, "PingFang SC", "HarmonyOS Sans SC", "Noto Sans SC", "Noto Sans CJK SC", "Microsoft YaHei", system-ui, sans-serif;
 }
 
 .dcard {
