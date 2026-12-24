@@ -64,14 +64,17 @@ function statusLabel(d: Display): string {
   }
 }
 
-/** 胶囊：当天已由大字「就是今天」说明、周年当天已由大字「第 N 周年」说明，不再重复挂胶囊。 */
+/** 胶囊：当天已由大字「就是今天」说明、周年当天已由大字「第 N 周年」说明，不再重复挂胶囊；
+ *  已过 N 周年的累计纪念日大字显示累计天数，周年信息改由胶囊承载。 */
 function pillOf(d: Display): string {
-  if (d.captionKey === "today" || d.captionKey === "years") return "";
+  if (d.captionKey === "today") return "";
+  if (d.captionKey === "years") return d.number ? t("cardYearOf", { n: d.captionArg ?? 0 }) : "";
   return statusLabel(d);
 }
 
-/** 下方说明第 1 行：完整日期与星期；农历条目显示农历及对应公历；周年当天补「第 N 周年」。 */
-function dateLine(e: Entry, d: Display): string {
+/** 下方说明第 1 行：完整日期与星期；农历条目显示农历及对应公历；周年当天补「第 N 周年」。
+ *  withYears=false 供自绘 HTML 用（周年信息已由胶囊承载，避免重复）。 */
+function dateLine(e: Entry, d: Display, withYears = true): string {
   let line: string;
   if (isLunarEntry(e) && e.lunar) {
     const lunar = `${lunarMonthName(e.lunar.month, e.lunar.leap)}${lunarDayName(e.lunar.day)}`;
@@ -81,7 +84,7 @@ function dateLine(e: Entry, d: Display): string {
   } else {
     line = formatFormDate(d.target);
   }
-  if (d.captionKey === "years" && d.captionArg) {
+  if (withYears && d.captionKey === "years" && d.captionArg) {
     line += ` · ${t("cardYearOf", { n: d.captionArg })}`;
   }
   return line;
@@ -141,13 +144,13 @@ export function cardHtml(e: Entry, d: Display, today: Date): string {
   const color = normalizeColor(e.color, e.type);
   const icon = ICON_PATHS[normalizeIcon(e.icon, e.type)] ?? ICON_PATHS.heart;
   const pill = pillOf(d);
-  const word = d.captionKey === "today" || d.captionKey === "years";
+  const word = d.captionKey === "today" || (d.captionKey === "years" && !d.number);
   const num = word
     ? escapeHtml(d.captionKey === "years" && d.captionArg
       ? t("cardYearOf", { n: d.captionArg })
       : t("cardVerbToday"))
     : `<b>${escapeHtml(d.number)}</b><span>${escapeHtml(dayUnit(d.number))}</span>`;
-  const date = dateLine(e, d);
+  const date = dateLine(e, d, false);
   const detail = detailLine(e);
   const ring = ringHtml(e, d, today);
 
@@ -187,9 +190,9 @@ export function buildCard(
   const title = `${indexPrefix}${clamp(entry.name, nameMax)} · ${label}`;
 
   // 大字：纯天数，如「3天」「100天」；当天没有天数，留空不占地方
-  const value = d.captionKey === "today"
-    ? undefined
-    : `${d.number}${lang() === "zh" ? "" : " "}${dayUnit(d.number)}`;
+  const value = d.number
+    ? `${d.number}${lang() === "zh" ? "" : " "}${dayUnit(d.number)}`
+    : undefined;
 
   // 下方说明：第 1 行完整日期，第 2 行优先备注、无备注回退重复 / 农历
   const text = clamp([dateLine(entry, d), detailLine(entry)].filter(Boolean).join("\n"), TEXT_MAX);

@@ -159,7 +159,11 @@ export default async function runCardTests(m, cards, i18n) {
     eq(card.html.includes("dring"), false, "非重复条目不显示周期进度环");
     eq([...card.html].length <= 16 * 1024, true, "自绘 html 不超过 16KB");
     eq(build([mk({ date: "2024-12-22" })], today).html.includes('class="dpill"'), false, "当天大字已是「就是今天」，不再重复挂胶囊");
-    eq(build([mk({ type: "anniversary", date: "2023-12-22", repeat: "yearly" })], today).html.includes('class="dpill"'), false, "周年当天大字已是第 N 周年，不再重复挂胶囊");
+    eq(build([mk({ type: "anniversary", date: "2023-12-22", repeat: "yearly" })], today).html.includes('<span class="dpill">第 1 周年</span>'), true, "累计周年把第 N 周年放进胶囊");
+    eq(build([mk({ type: "anniversary", date: "2023-12-22", repeat: "yearly" })], today).html.includes('<div class="dnum"><b>366</b><span>天</span></div>'), true, "累计周年大字显示累计天数而非第 N 周年");
+    eq(build([mk({ type: "anniversary", date: "2023-12-22", repeat: "yearly" })], today).html.includes('2023年12月22日 周五 · 第 1 周年'), false, "HTML 日期行不再重复周年（已由胶囊承载）");
+    eq(build([mk({ type: "anniversary", timing: "down", date: "2023-12-22", repeat: "yearly" })], today).html.includes('class="dpill"'), false, "周年当天倒计时大字已是第 N 周年，不再挂胶囊");
+    eq(build([mk({ type: "anniversary", timing: "down", date: "2023-12-22", repeat: "yearly" })], today).html.includes('<div class="dnum word">第 1 周年</div>'), true, "周年当天倒计时大字显示第 N 周年");
     eq(build([mk({ repeat: "yearly" })], today).html.includes('class="dring"'), true, "重复条目显示周期进度环");
     eq(build([mk({ color: "blue" })], today).html.includes("dcard a-blue"), true, "颜色跟随条目配色");
 
@@ -174,6 +178,7 @@ export default async function runCardTests(m, cards, i18n) {
     eq(build([mk({ date: "2024-12-22" })], today), { title: "跨年旅行 · Today", text: "Sun, Dec 22, 2024" }, "英文当天文案");
     eq(build([mk({ repeat: "yearly" })], today).text, "Wed, Dec 25, 2024\nYearly", "英文无备注回退重复周期");
     eq(build([mk({ type: "anniversary", date: "2023-12-22", repeat: "yearly" })], today).text, "Fri, Dec 22, 2023 · Year 1\nYearly (anniversary)", "英文周年文案");
+    eq(build([mk({ type: "anniversary", date: "2023-12-22", repeat: "yearly" })], today).html.includes('<span class="dpill">Year 1</span>'), true, "英文累计周年胶囊");
     eq(build([mk({ type: "anniversary", date: "2024-12-21" })], today).value, "1 day", "英文累计天数单数");
     eq(i18n.t("cardStatusOn", { content: "A · B" }), "Card: A · B", "设置页卡片状态文案");
 
