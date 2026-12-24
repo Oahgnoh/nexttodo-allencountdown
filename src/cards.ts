@@ -26,7 +26,7 @@ import {
   shortDateLabel,
   t,
 } from "./i18n";
-import { loadPrefs, savedCardEnabled, savedCustomOrder, savedSort } from "./prefs";
+import { loadPrefs, savedCardEnabled, savedCardEntry, savedCustomOrder, savedSort } from "./prefs";
 
 /** 本插件只发布一张卡，名字固定，便于差量更新与撤下。 */
 export const CARD_NAME = "next";
@@ -148,16 +148,20 @@ export function cardHtml(e: Entry, d: Display, today: Date): string {
     + `</div></div></div>`;
 }
 
-/** 由主页排序后的第一条（置顶优先、再按当前排序；与「接下来」面板一致）生成卡片内容；没有条目时不发布。 */
+/** 生成卡片内容：默认取主页排序后的第一条（置顶优先、再按当前排序；与「接下来」面板一致）；
+ *  若 pinnedId 指定了某条未归档日子则展示那一条，找不到（被删除 / 归档）时回退第一条；没有条目时不发布。 */
 export function buildCard(
   entries: Entry[],
   today: Date,
   mode: "custom" | "timeAsc" | "timeDesc",
   customOrder: string[],
+  pinnedId = "",
 ): Card | null {
-  const first = sortedActiveEntries(entries, today, mode, customOrder)[0];
-  if (!first) return null;
-  const { entry, display } = first;
+  const rows = sortedActiveEntries(entries, today, mode, customOrder);
+  const picked = pinnedId ? rows.find((r) => r.entry.id === pinnedId) : undefined;
+  const target = picked ?? rows[0];
+  if (!target) return null;
+  const { entry, display } = target;
   const d = display;
 
   // 左上角：日子名 + 描述字样（描述与大字天数连读）
@@ -198,7 +202,7 @@ function sameCard(a: Card | null, b: Card | null): boolean {
 async function syncOnce(): Promise<void> {
   await loadPrefs();
   const desired = savedCardEnabled()
-    ? buildCard(await loadEntries(), todayStart(), savedSort(), savedCustomOrder())
+    ? buildCard(await loadEntries(), todayStart(), savedSort(), savedCustomOrder(), savedCardEntry())
     : null;
 
   const list = typeof nt.cards.list === "function" ? await nt.cards.list() : [];

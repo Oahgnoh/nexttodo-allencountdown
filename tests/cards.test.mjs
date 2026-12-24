@@ -165,6 +165,19 @@ export default async function runCardTests(m, cards, i18n) {
     eq(build([mk({ type: "anniversary", date: "2023-12-22", repeat: "yearly" })], today).text, "Fri, Dec 22, 2023 · Year 1\nYearly (anniversary)", "英文周年文案");
     eq(build([mk({ type: "anniversary", date: "2024-12-21" })], today).value, "1 day", "英文累计天数单数");
     eq(i18n.t("cardStatusOn", { content: "A · B" }), "Card: A · B", "设置页卡片状态文案");
+
+    // 11) 指定展示某条日子：优先于主页排序；失效（删除 / 归档）回退第一条
+    globalThis.nt.context = { language: "zh" };
+    const far = mk({ id: "a", name: "远行", date: "2024-12-30" });
+    const near = mk({ id: "b", name: "考试", date: "2024-12-24" });
+    const pinnedTop = mk({ id: "c", name: "置顶项", date: "2025-01-10", pinned: true });
+    const list = [far, near, pinnedTop];
+    eq(build(list, today).title, "置顶项 · 还剩", "默认取主页排序第一条（置顶优先）");
+    eq(cards.buildCard(list, today, "timeAsc", [], "a").title, "远行 · 还剩", "指定日子时展示该条，不受主页排序影响");
+    eq(cards.buildCard(list, today, "timeAsc", [], "b").value, "2天", "指定日子的天数按该条计算");
+    eq(cards.buildCard(list, today, "timeAsc", [], "gone").title, "置顶项 · 还剩", "指定条目已删除时回退第一条");
+    const archivedList = [far, { ...near, archived: true }];
+    eq(cards.buildCard(archivedList, today, "timeAsc", [], "b").title, "远行 · 还剩", "指定条目已归档时回退第一条");
   } finally {
     globalThis.nt.context = prevContext;
   }

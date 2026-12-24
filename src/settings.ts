@@ -19,12 +19,14 @@ import {
   loadPrefs,
   normalizeRemindTime,
   savedCardEnabled,
+  savedCardEntry,
   savedPanelHeader,
   savedPanelStyle,
   savedRemindEnabled,
   savedRemindTime,
   savedUseBadge,
   saveCardEnabled,
+  saveCardEntry,
   savePanelHeader,
   savePanelStyle,
   saveRemindEnabled,
@@ -327,12 +329,74 @@ function cardSection(): HTMLElement {
   switchRow.append(switchMain, sw);
   card.append(switchRow);
 
+  // 展示的日子：默认自动跟随主页第一条，也可指定某条未归档日子
+  const entryRow = el("div", "settings-row settings-entry-row");
+  entryRow.setAttribute("role", "button");
+  entryRow.setAttribute("tabindex", "0");
+  const entryMain = el("div", "settings-switch-main");
+  entryMain.append(
+    el("span", "settings-row-name", t("cardEntryLabel")),
+    el("span", "settings-row-meta", t("cardEntryMeta")),
+  );
+  const entryValue = el("span", "settings-entry-value");
+  const entryArrow = el("span", "settings-entry-arrow");
+  entryArrow.setAttribute("aria-hidden", "true");
+  entryArrow.append(iconEl("chevron-right", 16));
+  entryRow.append(entryMain, entryValue, entryArrow);
+  card.append(entryRow);
+
   const status = el("p", "settings-card-status");
   card.append(status);
   section.append(card);
 
+  const pickedEntry = (): Entry | undefined => {
+    const id = savedCardEntry();
+    return id ? entries.find((e) => e.id === id && !e.archived) : undefined;
+  };
+  function syncEntryValue() {
+    const found = pickedEntry();
+    entryValue.textContent = found ? found.name : t("cardEntryValueAuto");
+  }
+  async function pickEntry() {
+    if (typeof nt.ui?.choose !== "function") return;
+    const current = pickedEntry()?.id ?? "";
+    const active = sortedActiveEntries(entries, todayStart()).map((x) => x.entry);
+    const auto = "@auto";
+    let picked: string | null = null;
+    try {
+      picked = await nt.ui.choose(
+        [
+          { value: auto, label: t("cardEntryAuto") },
+          ...active.map((e) => ({ value: e.id, label: `${e.name} · ${entryDateLabel(e)}` })),
+        ],
+        { at: entryRow, value: current || auto },
+      );
+    } catch {
+      picked = null;
+    }
+    if (picked === null) return;
+    const next = picked === auto ? "" : picked;
+    if (next === savedCardEntry()) return;
+    saveCardEntry(next);
+    syncEntryValue();
+    await syncCards();
+    await refreshStatus();
+  }
+  entryRow.addEventListener("click", () => void pickEntry());
+  entryRow.addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter" || ev.key === " ") {
+      ev.preventDefault();
+      void pickEntry();
+    }
+  });
+  if (typeof nt.ui?.choose !== "function") {
+    entryRow.setAttribute("aria-disabled", "true");
+    entryRow.removeAttribute("tabindex");
+  }
+
   async function refreshStatus() {
     if (!status.isConnected) return;
+    syncEntryValue();
     const st = await cardStatus();
     if (!status.isConnected) return;
     status.textContent = !st.supported

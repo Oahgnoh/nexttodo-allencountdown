@@ -184,6 +184,11 @@ export default async function runReminderTests(m, r, i18n, lunar, prefs) {
       eq(prefs.savedPanelHeader(), false, "面板标题栏可关闭");
       prefs.savePanelHeader(true);
       eq(prefs.savedPanelHeader(), true, "面板标题栏可重新开启");
+      eq(prefs.savedCardEntry(), "", "卡片展示日子默认自动");
+      prefs.saveCardEntry("entry-1");
+      eq(prefs.savedCardEntry(), "entry-1", "可指定卡片展示的日子");
+      prefs.saveCardEntry("");
+      eq(prefs.savedCardEntry(), "", "可恢复为自动跟随主页第一条");
       eq([i18n.remindChipLabel(0), i18n.remindChipLabel(1), i18n.remindChipLabel(7)], ["当天", "提前1天", "提前7天"], "提醒档位中文标签");
     }
   } finally {

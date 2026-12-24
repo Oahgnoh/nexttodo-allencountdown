@@ -142,6 +142,57 @@
   overflow-wrap: anywhere;
 }
 
+/* 插件卡片：展示日子选择行（右侧显示当前所选 + 箭头，点击弹出宿主选择菜单） */
+.settings-entry-row {
+  border-top: 0.5px solid var(--nt-outline-variant);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.15s;
+}
+
+.settings-entry-row:focus-visible {
+  outline: 2px solid var(--nt-primary);
+  outline-offset: -2px;
+}
+
+.settings-entry-row:active {
+  background: var(--nt-press);
+}
+
+@media (hover: hover) {
+  .settings-entry-row:hover {
+    background: var(--nt-press);
+  }
+}
+
+.settings-entry-row[aria-disabled="true"] {
+  cursor: default;
+}
+
+.settings-entry-row[aria-disabled="true"]:hover,
+.settings-entry-row[aria-disabled="true"]:active {
+  background: none;
+}
+
+.settings-entry-value {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--nt-text-variant);
+}
+
+.settings-entry-arrow {
+  flex: none;
+  display: grid;
+  place-items: center;
+  color: var(--nt-text-variant);
+  opacity: 0.7;
+}
+
 /* 「接下来」面板样式：开关行下方用发丝线分隔，卡片里放宿主原生分段控件 */
 .settings-panel-card {
   padding: 12px var(--nt-space);
@@ -483,12 +534,12 @@
     gap: 10px;
     padding: 10px 12px;
   }
-  /* 窄屏英文归档行：取消归档按钮换到下一行并右对齐，名称不再被挤压（备份行保持单行） */
-  .settings-row:not(.settings-action-row) {
+  /* 窄屏英文归档行：取消归档按钮换到下一行并右对齐，名称不再被挤压（备份行、卡片选择行保持单行） */
+  .settings-row:not(.settings-action-row):not(.settings-entry-row) {
     flex-wrap: wrap;
     row-gap: 4px;
   }
-  .settings-row:not(.settings-action-row) .settings-row-main {
+  .settings-row:not(.settings-action-row):not(.settings-entry-row) .settings-row-main {
     flex: 1 1 calc(100% - 54px);
   }
   .settings-row .restore-btn {

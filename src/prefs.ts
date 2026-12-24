@@ -18,6 +18,7 @@ const CUSTOM_ORDER_KEY = "pref/customOrder";
 const REMIND_ENABLED_KEY = "pref/remindEnabled";
 const REMIND_TIME_KEY = "pref/remindTime";
 const CARD_ENABLED_KEY = "pref/cardEnabled";
+const CARD_ENTRY_KEY = "pref/cardEntry";
 export const FILTERS: Filter[] = ["all", "anniversary", "countdown", "birthday"];
 
 let storedFilter: Filter = "all";
@@ -30,6 +31,8 @@ let storedCustomOrder: string[] = [];
 let storedRemindEnabled = true;
 let storedRemindTime = "09:00";
 let storedCardEnabled = true;
+/** 卡片固定展示的条目 id；空串表示「自动 · 跟随主页第一条」。 */
+let storedCardEntry = "";
 
 function isFilter(v: unknown): v is Filter {
   return typeof v === "string" && (FILTERS as string[]).includes(v);
@@ -50,7 +53,7 @@ export function normalizeRemindTime(v: unknown): string {
 
 /** 启动时读取；读取失败退回默认值，不阻塞界面。 */
 export async function loadPrefs(): Promise<void> {
-  const [f, s, b, p, header, sort, order, remindOn, remindTime, cardOn] = await Promise.all([
+  const [f, s, b, p, header, sort, order, remindOn, remindTime, cardOn, cardEntry] = await Promise.all([
     nt.storage.get(FILTER_KEY).catch(() => undefined),
     nt.storage.get(SHAPE_KEY).catch(() => undefined),
     nt.storage.get(USE_BADGE_KEY).catch(() => undefined),
@@ -61,6 +64,7 @@ export async function loadPrefs(): Promise<void> {
     nt.storage.get(REMIND_ENABLED_KEY).catch(() => undefined),
     nt.storage.get(REMIND_TIME_KEY).catch(() => undefined),
     nt.storage.get(CARD_ENABLED_KEY).catch(() => undefined),
+    nt.storage.get(CARD_ENTRY_KEY).catch(() => undefined),
   ]);
   storedFilter = isFilter(f) ? f : "all";
   storedShape = s === "rounded" ? "rounded" : "circle";
@@ -72,6 +76,7 @@ export async function loadPrefs(): Promise<void> {
   storedRemindEnabled = remindOn !== false;
   storedRemindTime = normalizeRemindTime(remindTime);
   storedCardEnabled = cardOn !== false;
+  storedCardEntry = typeof cardEntry === "string" ? cardEntry : "";
 }
 
 export function savedFilter(): Filter {
@@ -181,4 +186,15 @@ export function saveCardEnabled(on: boolean): void {
   if (storedCardEnabled === on) return;
   storedCardEnabled = on;
   void nt.storage.set(CARD_ENABLED_KEY, on).catch(() => {});
+}
+
+/** 卡片固定展示的条目 id：空串表示自动（跟随主页第一条）。 */
+export function savedCardEntry(): string {
+  return storedCardEntry;
+}
+
+export function saveCardEntry(id: string): void {
+  if (storedCardEntry === id) return;
+  storedCardEntry = id;
+  void nt.storage.set(CARD_ENTRY_KEY, id).catch(() => {});
 }
