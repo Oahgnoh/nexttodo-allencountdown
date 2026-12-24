@@ -1,279 +1,67 @@
-/* 插件卡片样式（1.6 cards.css）：图标徽章 + 左侧淡染渐变。
-   以手机 2×2 小组件（内容区约 120×120px）为最小基准：天数最大最突出，空间不够时按
-   备注 → 圆环 → 日期 → 胶囊 的顺序逐级让位，保证「徽章 + 名字 + 天数」始终完整。 */
-
-.dwrap {
-  height: 100%;
-  container-type: inline-size;
-}
-
-.dcard {
-  position: relative;
-  box-sizing: border-box;
-  height: 100%;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: visible;
-  color: var(--nt-text);
-  line-height: 1.3;
-}
+/* 插件卡片样式（1.6 cards.css）：单卡 + 前三项列表卡，以手机 2×2 为最小基准逐级让位 */
+.dwrap{height:100%;container-type:inline-size}
+.dcard,.lcard{height:100%;min-height:0;display:flex;flex-direction:column;color:var(--nt-text)}
+.dcard{position:relative;line-height:1.3;overflow:visible}
+.lcard{line-height:1.25;overflow:hidden}
 
 /* 条目颜色映射到主题色板，与主页 base.css 一致 */
-.a-blue { --accent: var(--nt-chart-1, var(--nt-primary)); }
-.a-orange { --accent: var(--nt-chart-2, var(--nt-primary)); }
-.a-green { --accent: var(--nt-chart-3, var(--nt-primary)); }
-.a-purple { --accent: var(--nt-chart-4, var(--nt-primary)); }
-.a-pink { --accent: var(--nt-chart-5, var(--nt-chart-4, var(--nt-primary))); }
-.a-teal { --accent: color-mix(in srgb, var(--nt-chart-1, var(--nt-primary)) 55%, var(--nt-chart-3, var(--nt-primary))); }
-.a-red { --accent: var(--nt-error, var(--nt-chart-2, var(--nt-primary))); }
-.a-indigo { --accent: color-mix(in srgb, var(--nt-chart-1, var(--nt-primary)) 52%, var(--nt-chart-4, var(--nt-primary))); }
-.a-black { --accent: var(--nt-text); }
-.a-white { --accent: color-mix(in srgb, var(--nt-text) 55%, var(--nt-rail)); }
+.a-blue{--accent:var(--nt-chart-1,var(--nt-primary))}
+.a-orange{--accent:var(--nt-chart-2,var(--nt-primary))}
+.a-green{--accent:var(--nt-chart-3,var(--nt-primary))}
+.a-purple{--accent:var(--nt-chart-4,var(--nt-primary))}
+.a-pink{--accent:var(--nt-chart-5,var(--nt-chart-4,var(--nt-primary)))}
+.a-teal{--accent:color-mix(in srgb,var(--nt-chart-1,var(--nt-primary)) 55%,var(--nt-chart-3,var(--nt-primary)))}
+.a-red{--accent:var(--nt-error,var(--nt-chart-2,var(--nt-primary)))}
+.a-indigo{--accent:color-mix(in srgb,var(--nt-chart-1,var(--nt-primary)) 52%,var(--nt-chart-4,var(--nt-primary)))}
+.a-black{--accent:var(--nt-text)}
+.a-white{--accent:color-mix(in srgb,var(--nt-text) 55%,var(--nt-rail))}
 
-/* 左侧淡染渐变：铺满宿主内边距（--nt-card-padding-x/y），从条目色约 14% 向右淡到透明，
-   没有硬边界，像一层环境光垫在内容后面 */
-.dcard::before {
-  content: "";
-  position: absolute;
-  left: calc(-1 * var(--nt-card-padding-x, 14px));
-  top: calc(-1 * var(--nt-card-padding-y, 12px));
-  bottom: calc(-1 * var(--nt-card-padding-y, 12px));
-  width: 56%;
-  background: linear-gradient(90deg,
-    color-mix(in srgb, var(--accent) 14%, transparent) 0%,
-    color-mix(in srgb, var(--accent) 5%, transparent) 45%,
-    transparent 100%);
-  pointer-events: none;
-}
+/* 单卡：左侧淡染渐变铺满宿主内边距 */
+.dcard::before{content:"";position:absolute;left:calc(-1*var(--nt-card-padding-x,14px));top:calc(-1*var(--nt-card-padding-y,12px));bottom:calc(-1*var(--nt-card-padding-y,12px));width:56%;background:linear-gradient(90deg,color-mix(in srgb,var(--accent) 14%,transparent) 0%,color-mix(in srgb,var(--accent) 5%,transparent) 45%,transparent 100%);pointer-events:none}
+.dcard>*{position:relative}
+.dtop{flex:none;display:flex;align-items:center;gap:9px;min-width:0}
+.dbadge{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:color-mix(in srgb,var(--accent) 15%,transparent)}
+.dbadge svg{width:18px;height:18px;fill:none;stroke:var(--accent);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.dhead{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px}
+.dname{flex:1 0 auto;max-width:100%;min-width:0;font-size:13px;font-weight:700;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dpill{flex:none;display:inline-block;margin-left:auto;font-size:10px;font-weight:650;line-height:1.5;padding:0 7px;border-radius:999px;color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dmid{flex:1 1 auto;display:flex;align-items:center;justify-content:space-between;gap:6px;margin:8px 0 4px;min-width:0}
+.dnum{display:flex;align-items:baseline;gap:2px;line-height:1;min-width:0;white-space:nowrap}
+.dnum b{font-size:clamp(26px,32cqw,38px);font-weight:800;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.dnum span{font-size:clamp(11px,9cqw,13px);font-weight:600;color:color-mix(in srgb,var(--nt-text) 62%,transparent)}
+.dnum.word{font-size:clamp(18px,20cqw,26px);font-weight:750;letter-spacing:-.02em}
+.dsub{flex:0 1 auto;min-height:0;padding-top:8px;border-top:.5px solid color-mix(in srgb,var(--nt-text) 10%,transparent);display:flex;flex-direction:column;gap:2px;overflow:hidden}
+.ddate,.dnote{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ddate{font-size:11.5px;font-weight:500;color:color-mix(in srgb,var(--nt-text) 62%,transparent)}
+.dnote{font-size:11px;color:color-mix(in srgb,var(--nt-text) 48%,transparent)}
+@media (min-height:180px){.dcard{min-height:148px}}
+@container (max-width:185px){.dnote{display:none}.dmid{margin:8px 0 4px}.dbadge{width:28px;height:28px}.dbadge svg{width:16px;height:16px}.dname{font-size:12.5px}.dsub{padding-top:6px}.ddate{font-size:11px}}
+@container (max-width:140px){.dtop{gap:8px}.dbadge{width:24px;height:24px}.dbadge svg{width:14px;height:14px}.dname{font-size:12.5px}.dpill{font-size:10px;padding:0 6px}.dmid{margin:6px 0 3px}.dsub{padding-top:5px}.ddate{font-size:10.5px}}
+@container (max-width:118px){.dsub,.dpill{display:none}.dname{font-size:12px}.dmid{margin:5px 0 0}.dnum b{font-size:28px}.dnum.word{font-size:20px}}
+@container (max-width:92px){.dpill{display:none}.dtop{gap:6px}.dbadge{width:20px;height:20px}.dbadge svg{width:12px;height:12px}.dname{font-size:10.5px}.dmid{margin:4px 0 0;flex:1;align-items:center}.dnum b{font-size:28px}}
+@container (max-width:62px){.dtop{display:none}.dmid{margin:0;justify-content:center}.dnum b{font-size:26px}}
+@media (max-height:162px){.dcard{min-height:0}.dnote{display:none}.dmid{margin:8px 0 4px}.dsub{padding-top:6px}}
+@media (max-height:132px){.dmid{margin:6px 0 3px}.dsub{padding-top:5px}}
+@media (max-height:104px){.dsub{display:none}.dtop{gap:8px}.dbadge{width:24px;height:24px}.dbadge svg{width:14px;height:14px}.dname{font-size:12px}.dmid{margin:4px 0 0;flex:1}}
+@media (max-height:78px){.dpill{display:none}.dtop{gap:6px}.dbadge{width:20px;height:20px}.dbadge svg{width:12px;height:12px}.dname{font-size:11px}.dnum b{font-size:24px}}
 
-.dcard > * {
-  position: relative;
-}
-
-.dtop {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  min-width: 0;
-}
-
-.dbadge {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--accent) 15%, transparent);
-}
-
-.dbadge svg {
-  width: 18px;
-  height: 18px;
-  fill: none;
-  stroke: var(--accent);
-  stroke-width: 1.9;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.dhead {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 2px 6px;
-}
-
-.dname {
-  flex: 1 0 auto;
-  max-width: 100%;
-  min-width: 0;
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: -.01em;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.dpill {
-  flex: none;
-  display: inline-block;
-  margin-left: auto;
-  font-size: 10px;
-  font-weight: 650;
-  line-height: 1.5;
-  margin-top: 0;
-  padding: 0 7px;
-  border-radius: 999px;
-  color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
-  max-width: 100%;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.dmid {
-  flex: 1 1 auto;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  margin: 8px 0 4px;
-  min-width: 0;
-}
-
-.dnum {
-  display: flex;
-  align-items: baseline;
-  gap: 2px;
-  line-height: 1;
-  min-width: 0;
-  white-space: nowrap;
-}
-
-.dnum b {
-  font-size: 34px;
-  font-size: clamp(26px, 32cqw, 38px);
-  font-weight: 800;
-  letter-spacing: -.04em;
-  font-variant-numeric: tabular-nums;
-}
-
-.dnum span {
-  font-size: 12px;
-  font-size: clamp(11px, 9cqw, 13px);
-  font-weight: 600;
-  color: color-mix(in srgb, var(--nt-text) 62%, transparent);
-}
-
-.dnum.word {
-  font-size: 22px;
-  font-size: clamp(18px, 20cqw, 26px);
-  font-weight: 750;
-  letter-spacing: -.02em;
-  white-space: nowrap;
-}
-
-.dsub {
-  flex: 0 1 auto;
-  min-height: 0;
-  margin-top: 0;
-  padding-top: 8px;
-  border-top: .5px solid color-mix(in srgb, var(--nt-text) 10%, transparent);
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  overflow: hidden;
-}
-
-.ddate {
-  font-size: 11.5px;
-  font-weight: 500;
-  color: color-mix(in srgb, var(--nt-text) 62%, transparent);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.dnote {
-  font-size: 11px;
-  color: color-mix(in srgb, var(--nt-text) 48%, transparent);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* 宽卡（桌面小窗 / 桌面小组件 / 其他插件页面）：保持饱满高度，完整展示圆环与备注；
-   手机小组件高度有限，不套这个最小高度，避免内容被裁 */
-@media (min-height: 180px) {
-  .dcard { min-height: 148px; }
-}
-
-/* 窄卡：让位备注，突出名字与天数 */
-@container (max-width: 185px) {
-  .dnote { display: none; }
-  .dmid { margin: 8px 0 4px; }
-  .dbadge { width: 28px; height: 28px; }
-  .dbadge svg { width: 16px; height: 16px; }
-  .dname { font-size: 12.5px; }
-  .dsub { padding-top: 6px; }
-  .ddate { font-size: 11px; }
-}
-
-/* 手机 2×2 常见宽度（内容区约 120–140px）：徽章与间距收紧，天数仍最大 */
-@container (max-width: 140px) {
-  .dtop { gap: 8px; }
-  .dbadge { width: 24px; height: 24px; }
-  .dbadge svg { width: 14px; height: 14px; }
-  .dname { font-size: 12.5px; }
-  .dpill { font-size: 10px; padding: 0 6px; margin-top: 0; }
-  .dmid { margin: 6px 0 3px; }
-  .dsub { padding-top: 5px; }
-  .ddate { font-size: 10.5px; }
-}
-
-/* 更窄：日期与胶囊让位，把宽度还给日子名，只留徽章、名字与天数 */
-@container (max-width: 118px) {
-  .dsub { display: none; }
-  .dpill { display: none; }
-  .dname { font-size: 12px; }
-  .dmid { margin: 5px 0 0; }
-  .dnum b { font-size: 28px; }
-  .dnum.word { font-size: 20px; }
-}
-
-/* 最窄的 2×2：胶囊让位，大数字占满 */
-@container (max-width: 92px) {
-  .dpill { display: none; }
-  .dtop { gap: 6px; }
-  .dbadge { width: 20px; height: 20px; }
-  .dbadge svg { width: 12px; height: 12px; }
-  .dname { font-size: 10.5px; }
-  .dmid { margin: 4px 0 0; flex: 1; align-items: center; }
-  .dnum b { font-size: 28px; }
-}
-
-/* 1×1 等极小卡片：只保留居中天数 */
-@container (max-width: 62px) {
-  .dtop { display: none; }
-  .dmid { margin: 0; justify-content: center; }
-  .dnum b { font-size: 26px; }
-}
-
-/* 手机小组件里整页就是卡片（高度 = 小组件高度）：按高度逐级让位，
-   宽而矮的 3×2 也不会塞不下 */
-@media (max-height: 162px) {
-  .dcard { min-height: 0; }
-  .dnote { display: none; }
-  .dmid { margin: 8px 0 4px; }
-  .dsub { padding-top: 6px; }
-}
-
-@media (max-height: 132px) {
-  .dmid { margin: 6px 0 3px; }
-  .dsub { padding-top: 5px; }
-}
-
-@media (max-height: 104px) {
-  .dsub { display: none; }
-  .dtop { gap: 8px; }
-  .dbadge { width: 24px; height: 24px; }
-  .dbadge svg { width: 14px; height: 14px; }
-  .dname { font-size: 12px; }
-  .dmid { margin: 4px 0 0; flex: 1; }
-}
-
-@media (max-height: 78px) {
-  .dpill { display: none; }
-  .dtop { gap: 6px; }
-  .dbadge { width: 20px; height: 20px; }
-  .dbadge svg { width: 12px; height: 12px; }
-  .dname { font-size: 11px; }
-  .dnum b { font-size: 24px; }
-}
+/* 前三项列表卡：三行等高均分，窄卡突出「徽章 + 名字 + 天数」，宽高卡依次补胶囊与日期 */
+.lrow{flex:1 1 0;min-height:0;display:flex;align-items:center;gap:8px;padding:3px 0}
+.lrow+.lrow{border-top:.5px solid var(--nt-outline-variant)}
+.lbadge{flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:color-mix(in srgb,var(--accent) 15%,transparent);color:var(--accent)}
+.lbadge svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.lmain{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}
+.ltop{display:flex;align-items:center;gap:5px;min-width:0}
+.lname,.lpill,.lsub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lname{flex:0 1 auto;min-width:0;font-size:12.5px;font-weight:700;letter-spacing:-.01em}
+.lpill{flex:none;font-size:9.5px;font-weight:650;line-height:1.4;padding:0 6px;border-radius:999px;color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent)}
+.lsub{font-size:10px;color:var(--nt-text-variant)}
+.lnum{flex:none;display:flex;align-items:baseline;gap:1px;white-space:nowrap}
+.lnum b{font-size:22px;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.lnum span{font-size:10px;font-weight:600;color:var(--nt-text-variant)}
+.lnum.word{font-size:11px;font-weight:700;color:var(--nt-primary)}
+@container (max-width:145px){.lrow{gap:3px}.lpill,.lsub{display:none}.lbadge{width:20px;height:20px}.lbadge svg{width:12px;height:12px}.lname{font-size:11px}.lnum b{font-size:17px}.lnum span{font-size:9px}}
+@container (min-width:170px){.lrow{gap:9px}.lbadge{width:30px;height:30px}.lbadge svg{width:17px;height:17px}.lname{font-size:13px}.lpill{font-size:10px;padding:0 7px}.lnum b{font-size:23px}.lnum span{font-size:10.5px}}
+@media (max-height:162px){.lrow{padding:2px 0}.lsub{display:none}}
+@media (max-height:162px) and (max-width:230px){.lpill{display:none}}
+@media (min-height:180px) and (min-width:230px){.lsub{display:block;font-size:10.5px}}

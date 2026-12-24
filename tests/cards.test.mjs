@@ -196,7 +196,9 @@ export default async function runCardTests(m, cards, i18n) {
     eq(cards.buildCard(archivedList, today, "timeAsc", [], "b").title, "远行 · 距目标日", "指定条目已归档时回退第一条");
 
     // 12) 三张卡片：默认对应置顶第 1/2/3 个日子（不足按顺序补普通日子），标题带序号
-    eq(cards.CARD_NAMES.length, 3, "发布三张卡片，与置顶上限一致");
+    eq(cards.CARD_NAMES, ["card-1", "card-2", "card-3", "card-list"], "发布三张单卡加一张前三项列表卡");
+    eq(cards.CARD_SLOTS, 3, "可配置槽位仍为三张单卡");
+    eq(cards.isListCardSlot(3), true, "第 4 张为列表卡槽位");
     const p1 = mk({ id: "p1", name: "置顶一", date: "2025-01-10", pinned: true });
     const p2 = mk({ id: "p2", name: "置顶二", date: "2025-01-20", pinned: true });
     const p3 = mk({ id: "p3", name: "置顶三", date: "2025-01-30", pinned: true });
@@ -213,6 +215,34 @@ export default async function runCardTests(m, cards, i18n) {
     eq(mixed.map((c) => c.title), ["1 · 普通一 · 距目标日", "2 · 置顶二 · 距目标日", "3 · 置顶三 · 距目标日"], "指定条目生效且失效槽位回退自己的默认条目，不影响其他槽位");
     eq(cards.buildCard([p1, p2], today, "timeAsc", [], "", 1, "2 · ").title, "2 · 置顶二 · 距目标日", "序号前缀写入标题且计入 20 字上限");
     eq(cards.buildCard([p1], today, "timeAsc", [], "gone", 2, "3 · "), null, "slot 超出条目数时该卡撤下");
+
+    // 13) 前三项列表卡：按主页排序竖排前三项，随总开关发布、无需单独配置
+    const listCard = cards.buildListCard([p1, p2, p3, n1], today, "timeAsc", []);
+    eq(listCard.title, "倒数纪念日 · 前三项", "列表卡标题");
+    eq(listCard.value, undefined, "列表卡不设单一大字 value");
+    eq(listCard.text, "置顶一 · 19天 · 距目标日\n置顶二 · 29天 · 距目标日\n置顶三 · 39天 · 距目标日", "列表卡纯文本取前三项摘要");
+    eq(listCard.html.startsWith('<div class="dwrap"><div class="lcard">'), true, "列表卡使用容器查询包裹层");
+    eq((listCard.html.match(/class="lrow a-/g) || []).length, 3, "列表卡含三行条目");
+    eq(listCard.html.includes('<span class="lname">置顶一</span>'), true, "列表卡显示名字");
+    eq(listCard.html.includes('<span class="lpill">距目标日</span>'), true, "列表卡每行显示语义胶囊");
+    eq(listCard.html.includes('<div class="lsub">2025年1月10日 周五</div>'), true, "列表卡每行显示日期副行");
+    eq(listCard.html.includes('<div class="lnum"><b>19</b><span>天</span></div>'), true, "列表卡显示天数");
+    eq(listCard.html.includes("dring"), false, "列表卡不含圆形进度环");
+    eq([...listCard.html].length <= 16 * 1024, true, "列表卡 html 不超过 16KB");
+    eq(cards.buildListCard([p1, n1], today, "timeAsc", []).text, "置顶一 · 19天 · 距目标日\n普通一 · 50天 · 距目标日", "不足三项时只显示实际条数");
+    eq(cards.buildListCard([], today, "timeAsc", []), null, "没有条目时列表卡撤下");
+    eq(cards.buildListCard([mk({ archived: true })], today, "timeAsc", []), null, "归档条目不进列表卡");
+    const c1 = mk({ id: "c1", name: "甲", date: "2024-12-25" });
+    const c2 = mk({ id: "c2", name: "乙", date: "2024-12-30" });
+    eq(cards.buildListCard([c1, c2], today, "custom", ["c2", "c1"]).text.startsWith("乙 · "), true, "自定义排序下列表卡跟随顺序");
+    eq(cards.buildListCard([mk({ name: "生日<a>" })], today, "timeAsc", []).html.includes("生日&lt;a&gt;"), true, "列表卡名字中的特殊字符被转义");
+    eq(cards.buildListCard([mk({ date: "2024-12-22" })], today, "timeAsc", []).html.includes('<div class="lnum word">就是今天</div>'), true, "列表卡当天显示文字短语");
+    eq(cards.buildListCard([mk({ date: "2024-12-22" })], today, "timeAsc", []).html.includes('class="lpill"'), false, "列表卡当天不重复挂胶囊");
+    globalThis.nt.context = { language: "en" };
+    const enList = cards.buildListCard([p1, p2], today, "timeAsc", []);
+    eq(enList.title, "Dates · Top 3", "英文列表卡标题");
+    eq(enList.text, "置顶一 · 19 days · To target\n置顶二 · 29 days · To target", "英文列表卡摘要");
+    globalThis.nt.context = { language: "zh" };
   } finally {
     globalThis.nt.context = prevContext;
   }

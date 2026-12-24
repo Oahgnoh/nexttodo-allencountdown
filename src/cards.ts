@@ -1,4 +1,4 @@
-/** 插件卡片：按 1.6 自绘 html（图标徽章 + 状态色条）发布「最近一个日子」给系统小组件与其他插件页面。 */
+/** 插件卡片：按 1.6 自绘 html 发布三张单卡与一张「主页前三项列表」卡给系统小组件与其他插件页面。 */
 
 import type { Card } from "@nexttodo/plugin";
 import {
@@ -24,10 +24,12 @@ import {
 } from "./i18n";
 import { loadPrefs, savedCardEnabled, savedCardEntry, savedCustomOrder, savedSort } from "./prefs";
 
-/** 本插件发布三张卡（与置顶上限一致），名字固定，便于差量更新与撤下。 */
-export const CARD_NAMES = ["card-1", "card-2", "card-3"] as const;
-export const CARD_SLOTS = CARD_NAMES.length;
-/** 卡片标题前缀，便于用户在系统的「选择卡片」列表里区分三张。 */
+/** 本插件发布四张卡：前三张单卡（与置顶上限一致，可分别指定日子）+ 一张主页前三项列表卡。
+ *  名字固定，便于差量更新与撤下。 */
+export const CARD_NAMES = ["card-1", "card-2", "card-3", "card-list"] as const;
+/** 可单独配置展示日子的单卡数量；列表卡随总开关默认发布，不占配置槽位。 */
+export const CARD_SLOTS = 3;
+/** 卡片标题前缀，便于用户在系统的「选择卡片」列表里区分前三张。 */
 export const cardIndexPrefix = (slot: number): string => `${slot + 1} · `;
 
 /** 宿主字段上限，超出会被拒绝，这里先截断保证安全。 */
@@ -95,17 +97,22 @@ function detailLine(e: Entry): string {
   return repeat === "none" ? "" : repeatLabel(repeat, e.type);
 }
 
+/** 大字内容：有天数时显示「数字 + 天」，当天 / 周年当天显示文字短语。 */
+function countHtml(d: Display): string {
+  const word = d.captionKey === "today" || (d.captionKey === "years" && !d.number);
+  return word
+    ? escapeHtml(d.captionKey === "years" && d.captionArg
+      ? t("cardYearOf", { n: d.captionArg })
+      : t("cardVerbToday"))
+    : `<b>${escapeHtml(d.number)}</b><span>${escapeHtml(dayUnit(d.number))}</span>`;
+}
+
 /** 自绘卡片 HTML：圆形图标徽章 + 左侧淡染渐变 + 同色胶囊 + 大数字 + 日期/备注。 */
 export function cardHtml(e: Entry, d: Display): string {
   const color = normalizeColor(e.color, e.type);
   const icon = ICON_PATHS[normalizeIcon(e.icon, e.type)] ?? ICON_PATHS.heart;
   const pill = pillOf(d);
   const word = d.captionKey === "today" || (d.captionKey === "years" && !d.number);
-  const num = word
-    ? escapeHtml(d.captionKey === "years" && d.captionArg
-      ? t("cardYearOf", { n: d.captionArg })
-      : t("cardVerbToday"))
-    : `<b>${escapeHtml(d.number)}</b><span>${escapeHtml(dayUnit(d.number))}</span>`;
   const date = dateLine(e, d, false);
   const detail = detailLine(e);
 
@@ -114,10 +121,26 @@ export function cardHtml(e: Entry, d: Display): string {
     + `<div class="dhead"><div class="dname">${escapeHtml(e.name)}</div>`
     + (pill ? `<span class="dpill">${escapeHtml(pill)}</span>` : "")
     + `</div></div>`
-    + `<div class="dmid"><div class="dnum${word ? " word" : ""}">${num}</div></div>`
+    + `<div class="dmid"><div class="dnum${word ? " word" : ""}">${countHtml(d)}</div></div>`
     + `<div class="dsub"><span class="ddate">${escapeHtml(date)}</span>`
     + (detail ? `<span class="dnote">${escapeHtml(detail)}</span>` : "")
     + `</div></div></div>`;
+}
+
+/** 列表卡 HTML：三行等高均分，每行「圆形徽章 + 名字/语义胶囊 + 天数 + 日期副行」，按条目配色。 */
+export function listCardHtml(rows: Array<{ entry: Entry; display: Display }>): string {
+  return `<div class="dwrap"><div class="lcard">` + rows.map(({ entry, display: d }) => {
+    const color = normalizeColor(entry.color, entry.type);
+    const icon = ICON_PATHS[normalizeIcon(entry.icon, entry.type)] ?? ICON_PATHS.heart;
+    const pill = pillOf(d);
+    const word = d.captionKey === "today" || (d.captionKey === "years" && !d.number);
+    return `<div class="lrow a-${color}">`
+      + `<div class="lbadge"><svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg></div>`
+      + `<div class="lmain"><div class="ltop"><span class="lname">${escapeHtml(entry.name)}</span>`
+      + (pill ? `<span class="lpill">${escapeHtml(pill)}</span>` : "")
+      + `</div><div class="lsub">${escapeHtml(dateLine(entry, d, false))}</div></div>`
+      + `<div class="lnum${word ? " word" : ""}">${countHtml(d)}</div></div>`;
+  }).join("") + `</div></div>`;
 }
 
 /** 生成单张卡片内容：默认取主页排序后的第 slot+1 条（置顶优先、再按当前排序）；
@@ -162,7 +185,7 @@ export function buildCard(
   };
 }
 
-/** 一次生成三张卡片（与置顶日子一一对应）；日子不足时靠后的槽位返回 null 撤下。 */
+/** 一次生成三张单卡（与置顶日子一一对应）；日子不足时靠后的槽位返回 null 撤下。 */
 export function buildCards(
   entries: Entry[],
   today: Date,
@@ -170,9 +193,30 @@ export function buildCards(
   customOrder: string[],
   pinnedIds: string[] = [],
 ): Array<Card | null> {
-  return CARD_NAMES.map((_, slot) =>
+  return Array.from({ length: CARD_SLOTS }, (_, slot) =>
     buildCard(entries, today, mode, customOrder, pinnedIds[slot] ?? "", slot, cardIndexPrefix(slot)),
   );
+}
+
+/** 列表卡：按主页排序取前三项日子竖排显示，随总开关默认发布，无需单独配置。 */
+export function buildListCard(
+  entries: Entry[],
+  today: Date,
+  mode: "custom" | "timeAsc" | "timeDesc",
+  customOrder: string[],
+): Card | null {
+  const rows = sortedActiveEntries(entries, today, mode, customOrder).slice(0, 3);
+  if (!rows.length) return null;
+  const text = clamp(rows.map(({ entry, display: d }) => [
+    entry.name,
+    d.number ? `${d.number}${lang() === "zh" ? "" : " "}${dayUnit(d.number)}` : t("cardVerbToday"),
+    statusLabel(d),
+  ].filter(Boolean).join(" · ")).join("\n"), TEXT_MAX);
+  return {
+    title: clamp(t("cardListTitle"), TITLE_MAX),
+    text,
+    html: clamp(listCardHtml(rows), HTML_MAX),
+  };
 }
 
 /** 宿主是否支持插件卡片（接口 1.5 起）。 */
@@ -195,7 +239,10 @@ async function syncOnce(): Promise<void> {
   const order = savedCustomOrder();
   const enabled = savedCardEnabled();
   const desired = enabled
-    ? buildCards(entries, today, sort, order, CARD_NAMES.map((_, slot) => savedCardEntry(slot)))
+    ? [
+      ...buildCards(entries, today, sort, order, Array.from({ length: CARD_SLOTS }, (_, slot) => savedCardEntry(slot))),
+      buildListCard(entries, today, sort, order),
+    ]
     : CARD_NAMES.map(() => null);
 
   const list = typeof nt.cards.list === "function" ? await nt.cards.list() : [];
@@ -251,7 +298,7 @@ export interface CardStatus {
   cards: Array<Card | null>;
 }
 
-/** 设置页用：宿主是否支持卡片、开关状态，以及当前已发布的三张卡片（用于展示预览）。 */
+/** 设置页用：宿主是否支持卡片、开关状态，以及当前已发布的四张卡片（用于展示预览）。 */
 export async function cardStatus(): Promise<CardStatus> {
   const supported = cardsSupported();
   const enabled = savedCardEnabled();
@@ -260,3 +307,6 @@ export async function cardStatus(): Promise<CardStatus> {
   const current = new Map(list.map((x) => [x.name, x.card]));
   return { supported, enabled, cards: CARD_NAMES.map((name) => current.get(name) ?? null) };
 }
+
+/** 设置页状态预览用：第 4 张是列表卡，不是可配置槽位。 */
+export const isListCardSlot = (slot: number): boolean => slot >= CARD_SLOTS;

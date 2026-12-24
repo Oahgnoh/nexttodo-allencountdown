@@ -36,7 +36,7 @@ import {
   PANEL_STYLES,
 } from "./prefs";
 import { REMIND_MAX, reminderStatus, syncReminders } from "./reminders";
-import { CARD_SLOTS, cardStatus, syncCards } from "./cards";
+import { CARD_SLOTS, cardStatus, isListCardSlot, syncCards } from "./cards";
 import { iconEl, normalizeIcon } from "./icons";
 import { syncContext } from "./env";
 import { cap, el, ntEl } from "./dom";
@@ -417,7 +417,8 @@ function cardSection(): HTMLElement {
       status.textContent = t("cardStatusNone");
     } else {
       status.textContent = st.cards.map((c, slot) => {
-        if (!c) return t("cardSlotEmpty", { n: slot + 1 });
+        if (!c) return isListCardSlot(slot) ? t("cardListEmpty") : t("cardSlotEmpty", { n: slot + 1 });
+        if (isListCardSlot(slot)) return [c.title, c.text].filter(Boolean).join("\n");
         return [c.title, c.value, c.text?.replace(/\s*\n\s*/g, " · ")]
           .filter(Boolean).join(" · ");
       }).join("\n");
