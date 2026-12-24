@@ -122,7 +122,7 @@ function ringHtml(e: Entry, d: Display, today: Date): string {
     + `</svg>`;
 }
 
-/** 自绘卡片 HTML：圆形图标徽章 + 左侧状态色条 + 同色胶囊 + 大数字 + 日期/备注。 */
+/** 自绘卡片 HTML：圆形图标徽章 + 左侧淡染渐变 + 同色胶囊 + 大数字 + 日期/备注。 */
 export function cardHtml(e: Entry, d: Display, today: Date): string {
   const color = normalizeColor(e.color, e.type);
   const icon = ICON_PATHS[normalizeIcon(e.icon, e.type)] ?? ICON_PATHS.heart;
@@ -139,7 +139,6 @@ export function cardHtml(e: Entry, d: Display, today: Date): string {
   const ring = ringHtml(e, d, today);
 
   return `<div class="dwrap"><div class="dcard a-${color}">`
-    + `<div class="dstripe"></div>`
     + `<div class="dtop"><div class="dbadge"><svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg></div>`
     + `<div class="dhead"><div class="dname">${escapeHtml(e.name)}</div>`
     + `<span class="${pillClass}">${escapeHtml(verb)}</span></div></div>`

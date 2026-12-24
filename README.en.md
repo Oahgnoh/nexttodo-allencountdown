@@ -9,7 +9,7 @@ Main features:
 - **Countdown / Anniversary / Birthday**: day counts, anniversaries and upcoming age, with solar / lunar dates, repeats and "Count start day as day 1".
 - **Personalise**: icons, colours, shapes, zodiac badges; pin, archive and drag to sort.
 - **Reminders**: pick reminder offsets per date; tap a notification to open its details.
-- **Up next & Plugin card**: a quick glance at the 3 nearest days above, and the nearest day with its icon badge and status stripe on system widgets.
+- **Up next & Plugin card**: a quick glance at the 3 nearest days above, and the nearest day with its icon badge and soft colour wash on system widgets.
 
 ## How to use
 

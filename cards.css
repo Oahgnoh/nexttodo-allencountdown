@@ -1,4 +1,4 @@
-/* 插件卡片样式（1.6 cards.css）：图标徽章 + 状态色条。
+/* 插件卡片样式（1.6 cards.css）：图标徽章 + 左侧淡染渐变。
    以手机 2×2 小组件（内容区约 120×120px）为最小基准：天数最大最突出，空间不够时按
    备注 → 圆环 → 日期 → 胶囊 的顺序逐级让位，保证「徽章 + 名字 + 天数」始终完整。 */
 
@@ -31,15 +31,24 @@
 .a-black { --accent: var(--nt-text); }
 .a-white { --accent: color-mix(in srgb, var(--nt-text) 55%, var(--nt-rail)); }
 
-/* 色条放在宿主内边距里（宿主左右内边距 14px，-8px 即距卡片外缘 6px），不占用内容宽度也不压到徽章 */
-.dstripe {
+/* 左侧淡染渐变：铺满宿主内边距（--nt-card-padding-x/y），从条目色约 14% 向右淡到透明，
+   没有硬边界，像一层环境光垫在内容后面 */
+.dcard::before {
+  content: "";
   position: absolute;
-  left: -8px;
-  top: 12px;
-  bottom: 12px;
-  width: 3px;
-  border-radius: 3px;
-  background: var(--accent);
+  left: calc(-1 * var(--nt-card-padding-x, 14px));
+  top: calc(-1 * var(--nt-card-padding-y, 12px));
+  bottom: calc(-1 * var(--nt-card-padding-y, 12px));
+  width: 56%;
+  background: linear-gradient(90deg,
+    color-mix(in srgb, var(--accent) 14%, transparent) 0%,
+    color-mix(in srgb, var(--accent) 5%, transparent) 45%,
+    transparent 100%);
+  pointer-events: none;
+}
+
+.dcard > * {
+  position: relative;
 }
 
 .dtop {
@@ -169,7 +178,7 @@
   min-height: 0;
   margin-top: 0;
   padding-top: 8px;
-  border-top: .5px solid var(--nt-rail);
+  border-top: .5px solid color-mix(in srgb, var(--nt-text) 10%, transparent);
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -201,7 +210,6 @@
 
 /* 窄卡：先让位备注与圆环，突出名字与天数 */
 @container (max-width: 185px) {
-  .dstripe { top: 10px; bottom: 10px; }
   .dring { display: none; }
   .dnote { display: none; }
   .dmid { margin: 8px 0 4px; }
@@ -222,7 +230,6 @@
   .dmid { margin: 6px 0 3px; }
   .dsub { padding-top: 5px; }
   .ddate { font-size: 10.5px; }
-  .dstripe { top: 8px; bottom: 8px; width: 2.5px; }
 }
 
 /* 更窄：日期与胶囊让位，把宽度还给日子名，只留徽章、名字与天数 */
@@ -260,7 +267,6 @@
   .dring, .dnote { display: none; }
   .dmid { margin: 8px 0 4px; }
   .dsub { padding-top: 6px; }
-  .dstripe { top: 10px; bottom: 10px; }
 }
 
 @media (max-height: 132px) {
