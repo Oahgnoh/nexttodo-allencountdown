@@ -4,18 +4,14 @@ import type { Card } from "@nexttodo/plugin";
 import {
   type Display,
   type Entry,
-  type Repeat,
-  addDays,
   effectiveRepeat,
   isLunarEntry,
   loadEntries,
-  nextOccurrenceFrom,
   normalizeColor,
   sortedActiveEntries,
   todayStart,
 } from "./model";
 import { ICON_PATHS, normalizeIcon } from "./icons";
-import { lunarToSolar, solarToLunar } from "./lunar";
 import {
   dayUnit,
   formatFormDate,
@@ -99,48 +95,8 @@ function detailLine(e: Entry): string {
   return repeat === "none" ? "" : repeatLabel(repeat, e.type);
 }
 
-/** 上一次发生日（严格早于 next），用于估算重复条目的本周期进度。 */
-function previousOccurrence(e: Entry, next: Date, repeat: Repeat): Date {
-  if (repeat === "daily") return addDays(next, -1);
-  if (repeat === "weekly") return addDays(next, -7);
-  if (repeat === "monthly") {
-    const y = next.getFullYear();
-    const m = next.getMonth();
-    const lastPrev = new Date(y, m, 0).getDate();
-    return new Date(y, m - 1, Math.min(next.getDate(), lastPrev));
-  }
-  if (isLunarEntry(e) && e.lunar) {
-    const ln = solarToLunar(next);
-    if (ln) {
-      const prev = lunarToSolar(ln.year - 1, e.lunar.month, e.lunar.day, e.lunar.leap)
-        ?? lunarToSolar(ln.year - 1, e.lunar.month, e.lunar.day, false);
-      if (prev) return prev;
-    }
-  }
-  const y = next.getFullYear();
-  const m = next.getMonth();
-  const lastFeb = new Date(y - 1, m + 1, 0).getDate();
-  return new Date(y - 1, m, Math.min(next.getDate(), lastFeb));
-}
-
-/** 重复条目的本周期进度环（装饰性，仅当能算出有效周期时显示）。 */
-function ringHtml(e: Entry, d: Display, today: Date): string {
-  const repeat = effectiveRepeat(e);
-  if (repeat === "none" || d.captionKey === "today" || d.captionKey === "years") return "";
-  const next = nextOccurrenceFrom(e, today);
-  const prev = previousOccurrence(e, next, repeat);
-  const span = next.getTime() - prev.getTime();
-  if (span <= 0 || today.getTime() < prev.getTime()) return "";
-  const pct = Math.max(0, Math.min(100, Math.round((100 * (today.getTime() - prev.getTime())) / span)));
-  return `<svg class="dring" viewBox="0 0 40 40" aria-hidden="true">`
-    + `<circle cx="20" cy="20" r="16" fill="none" stroke="var(--nt-rail)" stroke-width="3.5"/>`
-    + `<circle cx="20" cy="20" r="16" fill="none" stroke="var(--accent)" stroke-width="3.5" stroke-linecap="round" pathLength="100" stroke-dasharray="${pct} 100" transform="rotate(-90 20 20)"/>`
-    + `<text x="20" y="23.5" font-size="9" text-anchor="middle">${pct}%</text>`
-    + `</svg>`;
-}
-
 /** 自绘卡片 HTML：圆形图标徽章 + 左侧淡染渐变 + 同色胶囊 + 大数字 + 日期/备注。 */
-export function cardHtml(e: Entry, d: Display, today: Date): string {
+export function cardHtml(e: Entry, d: Display): string {
   const color = normalizeColor(e.color, e.type);
   const icon = ICON_PATHS[normalizeIcon(e.icon, e.type)] ?? ICON_PATHS.heart;
   const pill = pillOf(d);
@@ -152,14 +108,13 @@ export function cardHtml(e: Entry, d: Display, today: Date): string {
     : `<b>${escapeHtml(d.number)}</b><span>${escapeHtml(dayUnit(d.number))}</span>`;
   const date = dateLine(e, d, false);
   const detail = detailLine(e);
-  const ring = ringHtml(e, d, today);
 
   return `<div class="dwrap"><div class="dcard a-${color}">`
     + `<div class="dtop"><div class="dbadge"><svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg></div>`
     + `<div class="dhead"><div class="dname">${escapeHtml(e.name)}</div>`
     + (pill ? `<span class="dpill">${escapeHtml(pill)}</span>` : "")
     + `</div></div>`
-    + `<div class="dmid"><div class="dnum${word ? " word" : ""}">${num}</div>${ring}</div>`
+    + `<div class="dmid"><div class="dnum${word ? " word" : ""}">${num}</div></div>`
     + `<div class="dsub"><span class="ddate">${escapeHtml(date)}</span>`
     + (detail ? `<span class="dnote">${escapeHtml(detail)}</span>` : "")
     + `</div></div></div>`;
@@ -197,7 +152,7 @@ export function buildCard(
   // 下方说明：第 1 行完整日期，第 2 行优先备注、无备注回退重复 / 农历
   const text = clamp([dateLine(entry, d), detailLine(entry)].filter(Boolean).join("\n"), TEXT_MAX);
 
-  const html = clamp(cardHtml(entry, d, today), HTML_MAX);
+  const html = clamp(cardHtml(entry, d), HTML_MAX);
 
   return {
     title: clamp(title, TITLE_MAX),

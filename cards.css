@@ -160,17 +160,6 @@
   white-space: nowrap;
 }
 
-.dring {
-  width: 42px;
-  height: 42px;
-  flex: none;
-}
-
-.dring text {
-  fill: color-mix(in srgb, var(--nt-text) 62%, transparent);
-  font-weight: 700;
-}
-
 .dsub {
   flex: 0 1 auto;
   min-height: 0;
@@ -206,9 +195,8 @@
   .dcard { min-height: 148px; }
 }
 
-/* 窄卡：先让位备注与圆环，突出名字与天数 */
+/* 窄卡：让位备注，突出名字与天数 */
 @container (max-width: 185px) {
-  .dring { display: none; }
   .dnote { display: none; }
   .dmid { margin: 8px 0 4px; }
   .dbadge { width: 28px; height: 28px; }
@@ -262,7 +250,7 @@
    宽而矮的 3×2 也不会塞不下 */
 @media (max-height: 162px) {
   .dcard { min-height: 0; }
-  .dring, .dnote { display: none; }
+  .dnote { display: none; }
   .dmid { margin: 8px 0 4px; }
   .dsub { padding-top: 6px; }
 }

@@ -156,7 +156,7 @@ export default async function runCardTests(m, cards, i18n) {
     eq(card.html.includes('<div class="dbadge"><svg viewBox="0 0 24 24"'), true, "含圆形图标徽章与内联 SVG");
     eq(card.html.includes('<span class="dpill">距目标日</span>'), true, "含与主页一致的语义胶囊");
     eq(card.html.includes("机票&lt;a&gt; &amp; 酒店"), true, "备注中的特殊字符被转义");
-    eq(card.html.includes("dring"), false, "非重复条目不显示周期进度环");
+    eq(card.html.includes("dring"), false, "卡片不含圆形进度环");
     eq([...card.html].length <= 16 * 1024, true, "自绘 html 不超过 16KB");
     eq(build([mk({ date: "2024-12-22" })], today).html.includes('class="dpill"'), false, "当天大字已是「就是今天」，不再重复挂胶囊");
     eq(build([mk({ type: "anniversary", date: "2023-12-22", repeat: "yearly" })], today).html.includes('<span class="dpill">第 1 周年</span>'), true, "累计周年把第 N 周年放进胶囊");
@@ -164,7 +164,7 @@ export default async function runCardTests(m, cards, i18n) {
     eq(build([mk({ type: "anniversary", date: "2023-12-22", repeat: "yearly" })], today).html.includes('2023年12月22日 周五 · 第 1 周年'), false, "HTML 日期行不再重复周年（已由胶囊承载）");
     eq(build([mk({ type: "anniversary", timing: "down", date: "2023-12-22", repeat: "yearly" })], today).html.includes('class="dpill"'), false, "周年当天倒计时大字已是第 N 周年，不再挂胶囊");
     eq(build([mk({ type: "anniversary", timing: "down", date: "2023-12-22", repeat: "yearly" })], today).html.includes('<div class="dnum word">第 1 周年</div>'), true, "周年当天倒计时大字显示第 N 周年");
-    eq(build([mk({ repeat: "yearly" })], today).html.includes('class="dring"'), true, "重复条目显示周期进度环");
+    eq(build([mk({ repeat: "yearly" })], today).html.includes("dring"), false, "重复条目也不显示圆形进度环");
     eq(build([mk({ color: "blue" })], today).html.includes("dcard a-blue"), true, "颜色跟随条目配色");
 
     // 10) 英文文案
