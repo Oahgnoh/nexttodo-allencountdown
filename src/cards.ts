@@ -243,6 +243,10 @@ async function syncOnce(): Promise<void> {
   const list = typeof nt.cards.list === "function" ? await nt.cards.list() : [];
   const current = new Map(list.map((x) => [x.name, x.card]));
   const diff: Record<string, Card | null> = {};
+  // 撤下旧版遗留的卡片（如 v1.50.0 及之前的单卡 "next"），避免升级后多出一张
+  for (const { name } of list) {
+    if (!(CARD_NAMES as readonly string[]).includes(name)) diff[name] = null;
+  }
   CARD_NAMES.forEach((name, slot) => {
     const want = desired[slot];
     const have = current.get(name) ?? null;
