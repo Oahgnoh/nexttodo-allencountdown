@@ -1,0 +1,173 @@
+/* 插件卡片样式（1.6 cards.css）：图标徽章 + 状态色条，跟随主题深浅色与 --nt-card-padding-x/y */
+
+.dcard {
+  position: relative;
+  box-sizing: border-box;
+  height: 100%;
+  min-height: 150px;
+  display: flex;
+  flex-direction: column;
+  color: var(--nt-text);
+}
+
+/* 条目颜色映射到主题色板，与主页 base.css 一致 */
+.a-blue { --accent: var(--nt-chart-1, var(--nt-primary)); }
+.a-orange { --accent: var(--nt-chart-2, var(--nt-primary)); }
+.a-green { --accent: var(--nt-chart-3, var(--nt-primary)); }
+.a-purple { --accent: var(--nt-chart-4, var(--nt-primary)); }
+.a-pink { --accent: var(--nt-chart-5, var(--nt-chart-4, var(--nt-primary))); }
+.a-teal { --accent: color-mix(in srgb, var(--nt-chart-1, var(--nt-primary)) 55%, var(--nt-chart-3, var(--nt-primary))); }
+.a-red { --accent: var(--nt-error, var(--nt-chart-2, var(--nt-primary))); }
+.a-indigo { --accent: color-mix(in srgb, var(--nt-chart-1, var(--nt-primary)) 52%, var(--nt-chart-4, var(--nt-primary))); }
+.a-black { --accent: var(--nt-text); }
+.a-white { --accent: color-mix(in srgb, var(--nt-text) 55%, var(--nt-rail)); }
+
+.dstripe {
+  position: absolute;
+  left: 0;
+  top: 14px;
+  bottom: 14px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--accent);
+}
+
+.dtop {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.dbadge {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+}
+
+.dbadge svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.dhead {
+  flex: 1;
+  min-width: 0;
+}
+
+.dname {
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: -.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dpill {
+  display: inline-block;
+  font-size: 10.5px;
+  font-weight: 650;
+  margin-top: 2px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 13%, transparent);
+}
+
+.dpill.today {
+  color: var(--nt-group, var(--nt-text));
+  background: var(--accent);
+}
+
+.dmid {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 12px 0 6px;
+}
+
+.dnum {
+  display: flex;
+  align-items: baseline;
+  gap: 3px;
+  line-height: 1;
+}
+
+.dnum b {
+  font-size: 36px;
+  font-weight: 780;
+  letter-spacing: -.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+.dnum span {
+  font-size: 13px;
+  font-weight: 600;
+  color: color-mix(in srgb, var(--nt-text) 62%, transparent);
+}
+
+.dnum.word {
+  font-size: 24px;
+  font-weight: 750;
+  letter-spacing: -.02em;
+}
+
+.dring {
+  width: 42px;
+  height: 42px;
+  flex: none;
+}
+
+.dring text {
+  fill: color-mix(in srgb, var(--nt-text) 62%, transparent);
+  font-weight: 700;
+}
+
+.dsub {
+  margin-top: auto;
+  padding-top: 9px;
+  border-top: .5px solid var(--nt-rail);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ddate {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: color-mix(in srgb, var(--nt-text) 62%, transparent);
+}
+
+.dnote {
+  font-size: 11px;
+  color: color-mix(in srgb, var(--nt-text) 48%, transparent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@container (max-width: 185px) {
+  .dcard { min-height: 0; gap: 4px; }
+  .dstripe { top: 12px; bottom: 12px; }
+  .dring { display: none; }
+  .dnum b { font-size: 30px; }
+  .dnum.word { font-size: 21px; }
+  .dnote { display: none; }
+}
+
+@media (max-height: 100px) {
+  .dcard { min-height: 0; gap: 2px; }
+  .dmid { margin: 6px 0 4px; }
+  .dnum b { font-size: 28px; }
+  .dring { display: none; }
+  .dnote { display: none; }
+}

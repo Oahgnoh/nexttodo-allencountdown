@@ -10,8 +10,11 @@
   "author": {
     "name": "Oahgnoh"
   },
-  "version": "1.47.3",
-  "api": "1.5",
+  "version": "1.48.0",
+  "api": "1.6",
+  "cards": {
+    "css": "cards.css"
+  },
   "categories": [
     "view",
     "tool"

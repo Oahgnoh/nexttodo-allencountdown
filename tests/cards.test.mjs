@@ -3,10 +3,15 @@ export default async function runCardTests(m, cards, i18n) {
   let pass = 0;
   let fail = 0;
   const eq = (a, e, label) => {
-    if (JSON.stringify(a) === JSON.stringify(e)) pass++;
+    // 旧断言只校验 title/value/text；自绘卡片额外带 html，这里按期望值是否含 html 决定是否剥离
+    const expectHtml = e && typeof e === "object" && "html" in e;
+    const got = a && typeof a === "object" && "html" in a && !expectHtml
+      ? Object.fromEntries(Object.entries(a).filter(([k]) => k !== "html"))
+      : a;
+    if (JSON.stringify(got) === JSON.stringify(e)) pass++;
     else {
       fail++;
-      console.log(`FAIL ${label}: got ${JSON.stringify(a)} expect ${JSON.stringify(e)}`);
+      console.log(`FAIL ${label}: got ${JSON.stringify(got)} expect ${JSON.stringify(e)}`);
     }
   };
 
@@ -133,6 +138,19 @@ export default async function runCardTests(m, cards, i18n) {
     const long = build([mk({ name: "很长的名字".repeat(60), note: "很长的备注".repeat(100) })], today);
     eq([[...long.title].length <= 20, [...long.value].length <= 12, [...long.text].length <= 200], [true, true, true], "超长文本被截断到宿主字段上限内");
     eq(long.title.endsWith(" · 还剩"), true, "长名字截断后仍保留描述字样");
+
+    // 9b) 1.6 自绘 html：图标徽章 + 状态色条 + 胶囊 + 颜色类 + 进度环 + 转义 + 体积上限
+    const card = build([mk({ note: "机票<a> & 酒店" })], today);
+    eq(card.html.includes('class="dcard a-orange"'), true, "自绘卡片带条目颜色类");
+    eq(card.html.includes('<div class="dstripe"></div>'), true, "含左侧状态色条");
+    eq(card.html.includes('<div class="dbadge"><svg viewBox="0 0 24 24"'), true, "含圆形图标徽章与内联 SVG");
+    eq(card.html.includes('<span class="dpill">还剩</span>'), true, "含状态胶囊");
+    eq(card.html.includes("机票&lt;a&gt; &amp; 酒店"), true, "备注中的特殊字符被转义");
+    eq(card.html.includes("dring"), false, "非重复条目不显示周期进度环");
+    eq([...card.html].length <= 16 * 1024, true, "自绘 html 不超过 16KB");
+    eq(build([mk({ date: "2024-12-22" })], today).html.includes('<span class="dpill today">就是今天</span>'), true, "当天胶囊高亮");
+    eq(build([mk({ repeat: "yearly" })], today).html.includes('class="dring"'), true, "重复条目显示周期进度环");
+    eq(build([mk({ color: "blue" })], today).html.includes("dcard a-blue"), true, "颜色跟随条目配色");
 
     // 10) 英文文案
     globalThis.nt.context = { language: "en" };
