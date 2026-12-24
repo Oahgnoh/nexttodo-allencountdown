@@ -138,7 +138,7 @@ export function cardHtml(e: Entry, d: Display, today: Date): string {
   const detail = detailLine(e);
   const ring = ringHtml(e, d, today);
 
-  return `<div class="dcard a-${color}">`
+  return `<div class="dwrap"><div class="dcard a-${color}">`
     + `<div class="dstripe"></div>`
     + `<div class="dtop"><div class="dbadge"><svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg></div>`
     + `<div class="dhead"><div class="dname">${escapeHtml(e.name)}</div>`
@@ -146,7 +146,7 @@ export function cardHtml(e: Entry, d: Display, today: Date): string {
     + `<div class="dmid"><div class="dnum${word ? " word" : ""}">${num}</div>${ring}</div>`
     + `<div class="dsub"><span class="ddate">${escapeHtml(date)}</span>`
     + (detail ? `<span class="dnote">${escapeHtml(detail)}</span>` : "")
-    + `</div></div>`;
+    + `</div></div></div>`;
 }
 
 /** 由主页排序后的第一条（置顶优先、再按当前排序；与「接下来」面板一致）生成卡片内容；没有条目时不发布。 */

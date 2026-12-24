@@ -141,7 +141,7 @@ export default async function runCardTests(m, cards, i18n) {
 
     // 9b) 1.6 自绘 html：图标徽章 + 状态色条 + 胶囊 + 颜色类 + 进度环 + 转义 + 体积上限
     const card = build([mk({ note: "机票<a> & 酒店" })], today);
-    eq(card.html.includes('class="dcard a-orange"'), true, "自绘卡片带条目颜色类");
+    eq(card.html.startsWith('<div class="dwrap"><div class="dcard a-orange">'), true, "自绘卡片自带容器查询包裹层与颜色类");
     eq(card.html.includes('<div class="dstripe"></div>'), true, "含左侧状态色条");
     eq(card.html.includes('<div class="dbadge"><svg viewBox="0 0 24 24"'), true, "含圆形图标徽章与内联 SVG");
     eq(card.html.includes('<span class="dpill">还剩</span>'), true, "含状态胶囊");

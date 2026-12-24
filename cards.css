@@ -1,12 +1,20 @@
-/* 插件卡片样式（1.6 cards.css）：图标徽章 + 状态色条，跟随主题深浅色与 --nt-card-padding-x/y */
+/* 插件卡片样式（1.6 cards.css）：图标徽章 + 状态色条。
+   以手机 2×2 小组件（内容区约 120×120px）为最小基准：天数最大最突出，空间不够时按
+   备注 → 圆环 → 日期 → 胶囊 的顺序逐级让位，保证「徽章 + 名字 + 天数」始终完整。 */
+
+.dwrap {
+  height: 100%;
+  container-type: inline-size;
+}
 
 .dcard {
   position: relative;
   box-sizing: border-box;
   height: 100%;
-  min-height: 150px;
+  min-height: 0;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
   color: var(--nt-text);
 }
 
@@ -25,32 +33,34 @@
 .dstripe {
   position: absolute;
   left: 0;
-  top: 14px;
-  bottom: 14px;
+  top: 12px;
+  bottom: 12px;
   width: 3px;
   border-radius: 0 3px 3px 0;
   background: var(--accent);
 }
 
 .dtop {
+  flex: none;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
+  min-width: 0;
 }
 
 .dbadge {
   flex: none;
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
   background: color-mix(in srgb, var(--accent) 15%, transparent);
 }
 
 .dbadge svg {
-  width: 19px;
-  height: 19px;
+  width: 18px;
+  height: 18px;
   fill: none;
   stroke: var(--accent);
   stroke-width: 1.9;
@@ -64,7 +74,7 @@
 }
 
 .dname {
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 700;
   letter-spacing: -.01em;
   white-space: nowrap;
@@ -74,13 +84,18 @@
 
 .dpill {
   display: inline-block;
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 650;
-  margin-top: 2px;
-  padding: 1px 8px;
+  line-height: 1.5;
+  margin-top: 1px;
+  padding: 0 7px;
   border-radius: 999px;
   color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 13%, transparent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .dpill.today {
@@ -89,36 +104,45 @@
 }
 
 .dmid {
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin: 12px 0 6px;
+  gap: 6px;
+  margin: 10px 0 6px;
+  min-width: 0;
 }
 
 .dnum {
   display: flex;
   align-items: baseline;
-  gap: 3px;
+  gap: 2px;
   line-height: 1;
+  min-width: 0;
+  white-space: nowrap;
 }
 
 .dnum b {
-  font-size: 36px;
-  font-weight: 780;
+  font-size: 34px;
+  font-size: clamp(26px, 32cqw, 38px);
+  font-weight: 800;
   letter-spacing: -.04em;
   font-variant-numeric: tabular-nums;
 }
 
 .dnum span {
-  font-size: 13px;
+  font-size: 12px;
+  font-size: clamp(11px, 9cqw, 13px);
   font-weight: 600;
   color: color-mix(in srgb, var(--nt-text) 62%, transparent);
 }
 
 .dnum.word {
-  font-size: 24px;
+  font-size: 22px;
+  font-size: clamp(18px, 20cqw, 26px);
   font-weight: 750;
   letter-spacing: -.02em;
+  white-space: nowrap;
 }
 
 .dring {
@@ -133,18 +157,24 @@
 }
 
 .dsub {
+  flex: 0 1 auto;
+  min-height: 0;
   margin-top: auto;
-  padding-top: 9px;
+  padding-top: 8px;
   border-top: .5px solid var(--nt-rail);
   display: flex;
   flex-direction: column;
   gap: 2px;
+  overflow: hidden;
 }
 
 .ddate {
   font-size: 11.5px;
   font-weight: 500;
   color: color-mix(in srgb, var(--nt-text) 62%, transparent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .dnote {
@@ -155,19 +185,94 @@
   text-overflow: ellipsis;
 }
 
-@container (max-width: 185px) {
-  .dcard { min-height: 0; gap: 4px; }
-  .dstripe { top: 12px; bottom: 12px; }
-  .dring { display: none; }
-  .dnum b { font-size: 30px; }
-  .dnum.word { font-size: 21px; }
-  .dnote { display: none; }
+/* 宽卡（桌面小窗 / 桌面小组件 / 其他插件页面）：保持饱满高度，完整展示圆环与备注；
+   手机小组件高度有限，不套这个最小高度，避免内容被裁 */
+@media (min-height: 180px) {
+  .dcard { min-height: 148px; }
 }
 
-@media (max-height: 100px) {
-  .dcard { min-height: 0; gap: 2px; }
-  .dmid { margin: 6px 0 4px; }
-  .dnum b { font-size: 28px; }
+/* 窄卡：先让位备注与圆环，突出名字与天数 */
+@container (max-width: 185px) {
+  .dstripe { top: 10px; bottom: 10px; }
   .dring { display: none; }
   .dnote { display: none; }
+  .dmid { margin: 8px 0 4px; }
+  .dbadge { width: 28px; height: 28px; }
+  .dbadge svg { width: 16px; height: 16px; }
+  .dname { font-size: 12.5px; }
+  .dsub { padding-top: 6px; }
+  .ddate { font-size: 11px; }
+}
+
+/* 手机 2×2 常见宽度（内容区约 120–140px）：徽章与间距收紧，天数仍最大 */
+@container (max-width: 140px) {
+  .dtop { gap: 8px; }
+  .dbadge { width: 24px; height: 24px; }
+  .dbadge svg { width: 14px; height: 14px; }
+  .dname { font-size: 12.5px; }
+  .dpill { font-size: 10px; padding: 0 6px; margin-top: 0; }
+  .dmid { margin: 6px 0 3px; }
+  .dsub { padding-top: 5px; }
+  .ddate { font-size: 10.5px; }
+  .dstripe { top: 8px; bottom: 8px; width: 2.5px; }
+}
+
+/* 更窄：日期让位，只留徽章、名字、状态与天数 */
+@container (max-width: 118px) {
+  .dsub { display: none; }
+  .dname { font-size: 11.5px; }
+  .dmid { margin: 5px 0 0; }
+  .dnum b { font-size: 28px; }
+  .dnum.word { font-size: 20px; }
+}
+
+/* 最窄的 2×2：胶囊让位，大数字占满 */
+@container (max-width: 92px) {
+  .dpill { display: none; }
+  .dtop { gap: 6px; }
+  .dbadge { width: 20px; height: 20px; }
+  .dbadge svg { width: 12px; height: 12px; }
+  .dname { font-size: 10.5px; }
+  .dmid { margin: 4px 0 0; flex: 1; align-items: center; }
+  .dnum b { font-size: 28px; }
+}
+
+/* 1×1 等极小卡片：只保留居中天数 */
+@container (max-width: 62px) {
+  .dtop { display: none; }
+  .dmid { margin: 0; justify-content: center; }
+  .dnum b { font-size: 26px; }
+}
+
+/* 手机小组件里整页就是卡片（高度 = 小组件高度）：按高度逐级让位，
+   宽而矮的 3×2 也不会塞不下 */
+@media (max-height: 162px) {
+  .dcard { min-height: 0; }
+  .dring, .dnote { display: none; }
+  .dmid { margin: 8px 0 4px; }
+  .dsub { padding-top: 6px; }
+  .dstripe { top: 10px; bottom: 10px; }
+}
+
+@media (max-height: 132px) {
+  .dmid { margin: 6px 0 3px; }
+  .dsub { padding-top: 5px; }
+}
+
+@media (max-height: 104px) {
+  .dsub { display: none; }
+  .dtop { gap: 8px; }
+  .dbadge { width: 24px; height: 24px; }
+  .dbadge svg { width: 14px; height: 14px; }
+  .dname { font-size: 12px; }
+  .dmid { margin: 4px 0 0; flex: 1; }
+}
+
+@media (max-height: 78px) {
+  .dpill { display: none; }
+  .dtop { gap: 6px; }
+  .dbadge { width: 20px; height: 20px; }
+  .dbadge svg { width: 12px; height: 12px; }
+  .dname { font-size: 11px; }
+  .dnum b { font-size: 24px; }
 }
