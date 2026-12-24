@@ -140,6 +140,7 @@
   line-height: 1.5;
   color: var(--nt-text-variant);
   overflow-wrap: anywhere;
+  white-space: pre-line;
 }
 
 /* 插件卡片：展示日子选择行（右侧显示当前所选 + 箭头，点击弹出宿主选择菜单） */

@@ -18,7 +18,10 @@ const CUSTOM_ORDER_KEY = "pref/customOrder";
 const REMIND_ENABLED_KEY = "pref/remindEnabled";
 const REMIND_TIME_KEY = "pref/remindTime";
 const CARD_ENABLED_KEY = "pref/cardEnabled";
-const CARD_ENTRY_KEY = "pref/cardEntry";
+const CARD_ENTRY_KEYS = ["pref/cardEntry1", "pref/cardEntry2", "pref/cardEntry3"] as const;
+const CARD_ENTRY_LEGACY_KEY = "pref/cardEntry";
+/** 卡片槽位数：与主页置顶上限一致。 */
+export const CARD_SLOTS = 3;
 export const FILTERS: Filter[] = ["all", "anniversary", "countdown", "birthday"];
 
 let storedFilter: Filter = "all";
@@ -31,8 +34,8 @@ let storedCustomOrder: string[] = [];
 let storedRemindEnabled = true;
 let storedRemindTime = "09:00";
 let storedCardEnabled = true;
-/** 卡片固定展示的条目 id；空串表示「自动 · 跟随主页第一条」。 */
-let storedCardEntry = "";
+/** 每张卡片固定展示的条目 id；空串表示「自动 · 对应置顶第 N 个日子」。 */
+let storedCardEntries: string[] = ["", "", ""];
 
 function isFilter(v: unknown): v is Filter {
   return typeof v === "string" && (FILTERS as string[]).includes(v);
@@ -53,7 +56,7 @@ export function normalizeRemindTime(v: unknown): string {
 
 /** 启动时读取；读取失败退回默认值，不阻塞界面。 */
 export async function loadPrefs(): Promise<void> {
-  const [f, s, b, p, header, sort, order, remindOn, remindTime, cardOn, cardEntry] = await Promise.all([
+  const [f, s, b, p, header, sort, order, remindOn, remindTime, cardOn, e1, e2, e3, legacy] = await Promise.all([
     nt.storage.get(FILTER_KEY).catch(() => undefined),
     nt.storage.get(SHAPE_KEY).catch(() => undefined),
     nt.storage.get(USE_BADGE_KEY).catch(() => undefined),
@@ -64,7 +67,10 @@ export async function loadPrefs(): Promise<void> {
     nt.storage.get(REMIND_ENABLED_KEY).catch(() => undefined),
     nt.storage.get(REMIND_TIME_KEY).catch(() => undefined),
     nt.storage.get(CARD_ENABLED_KEY).catch(() => undefined),
-    nt.storage.get(CARD_ENTRY_KEY).catch(() => undefined),
+    nt.storage.get(CARD_ENTRY_KEYS[0]).catch(() => undefined),
+    nt.storage.get(CARD_ENTRY_KEYS[1]).catch(() => undefined),
+    nt.storage.get(CARD_ENTRY_KEYS[2]).catch(() => undefined),
+    nt.storage.get(CARD_ENTRY_LEGACY_KEY).catch(() => undefined),
   ]);
   storedFilter = isFilter(f) ? f : "all";
   storedShape = s === "rounded" ? "rounded" : "circle";
@@ -76,7 +82,10 @@ export async function loadPrefs(): Promise<void> {
   storedRemindEnabled = remindOn !== false;
   storedRemindTime = normalizeRemindTime(remindTime);
   storedCardEnabled = cardOn !== false;
-  storedCardEntry = typeof cardEntry === "string" ? cardEntry : "";
+  const entries = [e1, e2, e3].map((v) => (typeof v === "string" ? v : ""));
+  // 旧版只有一个 pref/cardEntry：迁到第 1 张卡，避免老用户升级后丢失指定
+  if (!entries[0] && typeof legacy === "string" && legacy) entries[0] = legacy;
+  storedCardEntries = entries;
 }
 
 export function savedFilter(): Filter {
@@ -188,13 +197,14 @@ export function saveCardEnabled(on: boolean): void {
   void nt.storage.set(CARD_ENABLED_KEY, on).catch(() => {});
 }
 
-/** 卡片固定展示的条目 id：空串表示自动（跟随主页第一条）。 */
-export function savedCardEntry(): string {
-  return storedCardEntry;
+/** 第 slot 张卡片固定展示的条目 id：空串表示自动（对应置顶第 slot+1 个日子）。 */
+export function savedCardEntry(slot: number): string {
+  return storedCardEntries[slot] ?? "";
 }
 
-export function saveCardEntry(id: string): void {
-  if (storedCardEntry === id) return;
-  storedCardEntry = id;
-  void nt.storage.set(CARD_ENTRY_KEY, id).catch(() => {});
+export function saveCardEntry(slot: number, id: string): void {
+  const i = Math.max(0, Math.min(CARD_SLOTS - 1, slot));
+  if (storedCardEntries[i] === id) return;
+  storedCardEntries[i] = id;
+  void nt.storage.set(CARD_ENTRY_KEYS[i], id).catch(() => {});
 }

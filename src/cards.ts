@@ -28,8 +28,11 @@ import {
 } from "./i18n";
 import { loadPrefs, savedCardEnabled, savedCardEntry, savedCustomOrder, savedSort } from "./prefs";
 
-/** 本插件只发布一张卡，名字固定，便于差量更新与撤下。 */
-export const CARD_NAME = "next";
+/** 本插件发布三张卡（与置顶上限一致），名字固定，便于差量更新与撤下。 */
+export const CARD_NAMES = ["card-1", "card-2", "card-3"] as const;
+export const CARD_SLOTS = CARD_NAMES.length;
+/** 卡片标题前缀，便于用户在系统的「选择卡片」列表里区分三张。 */
+export const cardIndexPrefix = (slot: number): string => `${slot + 1} · `;
 
 /** 宿主字段上限，超出会被拒绝，这里先截断保证安全。 */
 const TITLE_MAX = 20;
@@ -159,26 +162,29 @@ export function cardHtml(e: Entry, d: Display, today: Date): string {
     + `</div></div></div>`;
 }
 
-/** 生成卡片内容：默认取主页排序后的第一条（置顶优先、再按当前排序；与「接下来」面板一致）；
- *  若 pinnedId 指定了某条未归档日子则展示那一条，找不到（被删除 / 归档）时回退第一条；没有条目时不发布。 */
+/** 生成单张卡片内容：默认取主页排序后的第 slot+1 条（置顶优先、再按当前排序）；
+ *  若 pinnedId 指定了某条未归档日子则展示那一条，找不到（被删除 / 归档）时回退该槽位的默认条目；
+ *  没有对应条目时不发布。indexPrefix 为卡片标题序号，方便在系统选卡列表里区分。 */
 export function buildCard(
   entries: Entry[],
   today: Date,
   mode: "custom" | "timeAsc" | "timeDesc",
   customOrder: string[],
   pinnedId = "",
+  slot = 0,
+  indexPrefix = "",
 ): Card | null {
   const rows = sortedActiveEntries(entries, today, mode, customOrder);
   const picked = pinnedId ? rows.find((r) => r.entry.id === pinnedId) : undefined;
-  const target = picked ?? rows[0];
+  const target = picked ?? rows[slot];
   if (!target) return null;
   const { entry, display } = target;
   const d = display;
 
-  // 左上角：日子名 + 语义说明（距生日 / 距目标日 / 距 N 周年 / 累计 / 已过）
+  // 标题：序号 + 日子名 + 语义说明（距生日 / 距目标日 / 距 N 周年 / 累计 / 已过）
   const label = statusLabel(d);
-  const nameMax = Math.max(1, TITLE_MAX - [...label].length - 3);
-  const title = `${clamp(entry.name, nameMax)} · ${label}`;
+  const nameMax = Math.max(1, TITLE_MAX - [...label].length - [...indexPrefix].length - 3);
+  const title = `${indexPrefix}${clamp(entry.name, nameMax)} · ${label}`;
 
   // 大字：纯天数，如「3天」「100天」；当天没有天数，留空不占地方
   const value = d.captionKey === "today"
@@ -198,6 +204,19 @@ export function buildCard(
   };
 }
 
+/** 一次生成三张卡片（与置顶日子一一对应）；日子不足时靠后的槽位返回 null 撤下。 */
+export function buildCards(
+  entries: Entry[],
+  today: Date,
+  mode: "custom" | "timeAsc" | "timeDesc",
+  customOrder: string[],
+  pinnedIds: string[] = [],
+): Array<Card | null> {
+  return CARD_NAMES.map((_, slot) =>
+    buildCard(entries, today, mode, customOrder, pinnedIds[slot] ?? "", slot, cardIndexPrefix(slot)),
+  );
+}
+
 /** 宿主是否支持插件卡片（接口 1.5 起）。 */
 export function cardsSupported(): boolean {
   return typeof (nt as { cards?: { set?: unknown } }).cards?.set === "function";
@@ -212,14 +231,24 @@ function sameCard(a: Card | null, b: Card | null): boolean {
 
 async function syncOnce(): Promise<void> {
   await loadPrefs();
-  const desired = savedCardEnabled()
-    ? buildCard(await loadEntries(), todayStart(), savedSort(), savedCustomOrder(), savedCardEntry())
-    : null;
+  const entries = await loadEntries();
+  const today = todayStart();
+  const sort = savedSort();
+  const order = savedCustomOrder();
+  const enabled = savedCardEnabled();
+  const desired = enabled
+    ? buildCards(entries, today, sort, order, CARD_NAMES.map((_, slot) => savedCardEntry(slot)))
+    : CARD_NAMES.map(() => null);
 
   const list = typeof nt.cards.list === "function" ? await nt.cards.list() : [];
-  const current = list.find((x) => x.name === CARD_NAME)?.card ?? null;
-  if (sameCard(current, desired)) return;
-  await nt.cards.set(CARD_NAME, desired);
+  const current = new Map(list.map((x) => [x.name, x.card]));
+  const diff: Record<string, Card | null> = {};
+  CARD_NAMES.forEach((name, slot) => {
+    const want = desired[slot];
+    const have = current.get(name) ?? null;
+    if (!sameCard(have, want)) diff[name] = want;
+  });
+  if (Object.keys(diff).length) await nt.cards.set(diff);
 }
 
 let busy = false;
@@ -257,14 +286,15 @@ export function syncCards(): Promise<void> {
 export interface CardStatus {
   supported: boolean;
   enabled: boolean;
-  card: Card | null;
+  cards: Array<Card | null>;
 }
 
-/** 设置页用：宿主是否支持卡片、开关状态，以及当前已发布的卡片（用于展示预览）。 */
+/** 设置页用：宿主是否支持卡片、开关状态，以及当前已发布的三张卡片（用于展示预览）。 */
 export async function cardStatus(): Promise<CardStatus> {
   const supported = cardsSupported();
   const enabled = savedCardEnabled();
-  if (!supported || !enabled) return { supported, enabled, card: null };
+  if (!supported || !enabled) return { supported, enabled, cards: [] };
   const list = typeof nt.cards.list === "function" ? await nt.cards.list() : [];
-  return { supported, enabled, card: list.find((x) => x.name === CARD_NAME)?.card ?? null };
+  const current = new Map(list.map((x) => [x.name, x.card]));
+  return { supported, enabled, cards: CARD_NAMES.map((name) => current.get(name) ?? null) };
 }

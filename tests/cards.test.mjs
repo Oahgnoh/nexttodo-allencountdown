@@ -189,6 +189,25 @@ export default async function runCardTests(m, cards, i18n) {
     eq(cards.buildCard(list, today, "timeAsc", [], "gone").title, "置顶项 · 距目标日", "指定条目已删除时回退第一条");
     const archivedList = [far, { ...near, archived: true }];
     eq(cards.buildCard(archivedList, today, "timeAsc", [], "b").title, "远行 · 距目标日", "指定条目已归档时回退第一条");
+
+    // 12) 三张卡片：默认对应置顶第 1/2/3 个日子（不足按顺序补普通日子），标题带序号
+    eq(cards.CARD_NAMES.length, 3, "发布三张卡片，与置顶上限一致");
+    const p1 = mk({ id: "p1", name: "置顶一", date: "2025-01-10", pinned: true });
+    const p2 = mk({ id: "p2", name: "置顶二", date: "2025-01-20", pinned: true });
+    const p3 = mk({ id: "p3", name: "置顶三", date: "2025-01-30", pinned: true });
+    const n1 = mk({ id: "n1", name: "普通一", date: "2025-02-10" });
+    const auto3 = cards.buildCards([p1, p2, p3, n1], today, "timeAsc", []);
+    eq(auto3.map((c) => c.title), ["1 · 置顶一 · 距目标日", "2 · 置顶二 · 距目标日", "3 · 置顶三 · 距目标日"], "三张默认对应置顶第 1/2/3 个日子且标题带序号");
+    const fewPinned = cards.buildCards([p1, p2, n1], today, "timeAsc", []);
+    eq(fewPinned.map((c) => c.title), ["1 · 置顶一 · 距目标日", "2 · 置顶二 · 距目标日", "3 · 普通一 · 距目标日"], "置顶不足三张时按顺序补普通日子");
+    const onlyTwo = cards.buildCards([p1, p2], today, "timeAsc", []);
+    eq(onlyTwo.map((c) => c?.title ?? null), ["1 · 置顶一 · 距目标日", "2 · 置顶二 · 距目标日", null], "日子不足三张时靠后槽位撤下");
+    eq(cards.buildCards([], today, "timeAsc", []), [null, null, null], "没有条目时三张全部撤下");
+    // 每张可单独指定，失效只回退该槽位，不影响其他槽位
+    const mixed = cards.buildCards([p1, p2, p3, n1], today, "timeAsc", [], ["n1", "", "gone"]);
+    eq(mixed.map((c) => c.title), ["1 · 普通一 · 距目标日", "2 · 置顶二 · 距目标日", "3 · 置顶三 · 距目标日"], "指定条目生效且失效槽位回退自己的默认条目，不影响其他槽位");
+    eq(cards.buildCard([p1, p2], today, "timeAsc", [], "", 1, "2 · ").title, "2 · 置顶二 · 距目标日", "序号前缀写入标题且计入 20 字上限");
+    eq(cards.buildCard([p1], today, "timeAsc", [], "gone", 2, "3 · "), null, "slot 超出条目数时该卡撤下");
   } finally {
     globalThis.nt.context = prevContext;
   }

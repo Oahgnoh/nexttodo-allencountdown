@@ -184,11 +184,14 @@ export default async function runReminderTests(m, r, i18n, lunar, prefs) {
       eq(prefs.savedPanelHeader(), false, "面板标题栏可关闭");
       prefs.savePanelHeader(true);
       eq(prefs.savedPanelHeader(), true, "面板标题栏可重新开启");
-      eq(prefs.savedCardEntry(), "", "卡片展示日子默认自动");
-      prefs.saveCardEntry("entry-1");
-      eq(prefs.savedCardEntry(), "entry-1", "可指定卡片展示的日子");
-      prefs.saveCardEntry("");
-      eq(prefs.savedCardEntry(), "", "可恢复为自动跟随主页第一条");
+      eq(prefs.CARD_SLOTS, 3, "卡片槽位为 3，与主页置顶上限一致");
+      eq([prefs.savedCardEntry(0), prefs.savedCardEntry(1), prefs.savedCardEntry(2)], ["", "", ""], "三张卡片展示日子默认自动");
+      prefs.saveCardEntry(0, "entry-1");
+      prefs.saveCardEntry(2, "entry-3");
+      eq([prefs.savedCardEntry(0), prefs.savedCardEntry(1), prefs.savedCardEntry(2)], ["entry-1", "", "entry-3"], "每张卡片可分别指定日子，互不影响");
+      prefs.saveCardEntry(0, "");
+      prefs.saveCardEntry(2, "");
+      eq([prefs.savedCardEntry(0), prefs.savedCardEntry(2)], ["", ""], "每张卡片可分别恢复为自动");
       eq([i18n.remindChipLabel(0), i18n.remindChipLabel(1), i18n.remindChipLabel(7)], ["当天", "提前1天", "提前7天"], "提醒档位中文标签");
     }
   } finally {

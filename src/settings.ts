@@ -36,7 +36,7 @@ import {
   PANEL_STYLES,
 } from "./prefs";
 import { REMIND_MAX, reminderStatus, syncReminders } from "./reminders";
-import { cardStatus, syncCards } from "./cards";
+import { CARD_SLOTS, cardStatus, syncCards } from "./cards";
 import { iconEl, normalizeIcon } from "./icons";
 import { syncContext } from "./env";
 import { cap, el, ntEl } from "./dom";
@@ -329,86 +329,99 @@ function cardSection(): HTMLElement {
   switchRow.append(switchMain, sw);
   card.append(switchRow);
 
-  // 展示的日子：默认自动跟随主页第一条，也可指定某条未归档日子
-  const entryRow = el("div", "settings-row settings-entry-row");
-  entryRow.setAttribute("role", "button");
-  entryRow.setAttribute("tabindex", "0");
-  const entryMain = el("div", "settings-switch-main");
-  entryMain.append(
-    el("span", "settings-row-name", t("cardEntryLabel")),
-    el("span", "settings-row-meta", t("cardEntryMeta")),
-  );
-  const entryValue = el("span", "settings-entry-value");
-  const entryArrow = el("span", "settings-entry-arrow");
-  entryArrow.setAttribute("aria-hidden", "true");
-  entryArrow.append(iconEl("chevron-right", 16));
-  entryRow.append(entryMain, entryValue, entryArrow);
-  card.append(entryRow);
+  // 三张卡片各自配置展示的日子：默认自动对应置顶第 1/2/3 个日子，也可指定某条未归档日子
+  const active = () => sortedActiveEntries(entries, todayStart()).map((x) => x.entry);
+  const pickedEntry = (slot: number): Entry | undefined => {
+    const id = savedCardEntry(slot);
+    return id ? entries.find((e) => e.id === id && !e.archived) : undefined;
+  };
+  const entryValues: HTMLElement[] = [];
+
+  for (let slot = 0; slot < CARD_SLOTS; slot++) {
+    const n = slot + 1;
+    const entryRow = el("div", "settings-row settings-entry-row");
+    entryRow.setAttribute("role", "button");
+    entryRow.setAttribute("tabindex", "0");
+    const entryMain = el("div", "settings-switch-main");
+    entryMain.append(
+      el("span", "settings-row-name", t("cardEntryLabel", { n })),
+      el("span", "settings-row-meta", t("cardEntryMeta", { n })),
+    );
+    const entryValue = el("span", "settings-entry-value");
+    const entryArrow = el("span", "settings-entry-arrow");
+    entryArrow.setAttribute("aria-hidden", "true");
+    entryArrow.append(iconEl("chevron-right", 16));
+    entryRow.append(entryMain, entryValue, entryArrow);
+    card.append(entryRow);
+    entryValues.push(entryValue);
+
+    const syncEntryValue = () => {
+      const found = pickedEntry(slot);
+      entryValue.textContent = found ? found.name : t("cardEntryValueAuto");
+    };
+    const pickEntry = async () => {
+      if (typeof nt.ui?.choose !== "function") return;
+      const current = pickedEntry(slot)?.id ?? "";
+      const auto = "@auto";
+      let picked: string | null = null;
+      try {
+        picked = await nt.ui.choose(
+          [
+            { value: auto, label: t("cardEntryAuto", { n }) },
+            ...active().map((e) => ({ value: e.id, label: `${e.name} · ${entryDateLabel(e)}` })),
+          ],
+          { at: entryRow, value: current || auto },
+        );
+      } catch {
+        picked = null;
+      }
+      if (picked === null) return;
+      const next = picked === auto ? "" : picked;
+      if (next === savedCardEntry(slot)) return;
+      saveCardEntry(slot, next);
+      syncEntryValue();
+      await syncCards();
+      await refreshStatus();
+    };
+    entryRow.addEventListener("click", () => void pickEntry());
+    entryRow.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter" || ev.key === " ") {
+        ev.preventDefault();
+        void pickEntry();
+      }
+    });
+    if (typeof nt.ui?.choose !== "function") {
+      entryRow.setAttribute("aria-disabled", "true");
+      entryRow.removeAttribute("tabindex");
+    }
+    syncEntryValue();
+  }
 
   const status = el("p", "settings-card-status");
   card.append(status);
   section.append(card);
 
-  const pickedEntry = (): Entry | undefined => {
-    const id = savedCardEntry();
-    return id ? entries.find((e) => e.id === id && !e.archived) : undefined;
-  };
-  function syncEntryValue() {
-    const found = pickedEntry();
-    entryValue.textContent = found ? found.name : t("cardEntryValueAuto");
-  }
-  async function pickEntry() {
-    if (typeof nt.ui?.choose !== "function") return;
-    const current = pickedEntry()?.id ?? "";
-    const active = sortedActiveEntries(entries, todayStart()).map((x) => x.entry);
-    const auto = "@auto";
-    let picked: string | null = null;
-    try {
-      picked = await nt.ui.choose(
-        [
-          { value: auto, label: t("cardEntryAuto") },
-          ...active.map((e) => ({ value: e.id, label: `${e.name} · ${entryDateLabel(e)}` })),
-        ],
-        { at: entryRow, value: current || auto },
-      );
-    } catch {
-      picked = null;
-    }
-    if (picked === null) return;
-    const next = picked === auto ? "" : picked;
-    if (next === savedCardEntry()) return;
-    saveCardEntry(next);
-    syncEntryValue();
-    await syncCards();
-    await refreshStatus();
-  }
-  entryRow.addEventListener("click", () => void pickEntry());
-  entryRow.addEventListener("keydown", (ev) => {
-    if (ev.key === "Enter" || ev.key === " ") {
-      ev.preventDefault();
-      void pickEntry();
-    }
-  });
-  if (typeof nt.ui?.choose !== "function") {
-    entryRow.setAttribute("aria-disabled", "true");
-    entryRow.removeAttribute("tabindex");
-  }
-
   async function refreshStatus() {
     if (!status.isConnected) return;
-    syncEntryValue();
+    entryValues.forEach((_, slot) => {
+      const found = pickedEntry(slot);
+      entryValues[slot].textContent = found ? found.name : t("cardEntryValueAuto");
+    });
     const st = await cardStatus();
     if (!status.isConnected) return;
-    status.textContent = !st.supported
-      ? t("cardUnsupported")
-      : !st.enabled
-        ? t("cardStatusOff")
-        : !st.card
-          ? t("cardStatusNone")
-          : t("cardStatusOn", {
-          content: [st.card.title, st.card.value, st.card.text?.replace(/\s*\n\s*/g, " · ")]
-            .filter(Boolean).join(" · "),
-        });
+    if (!st.supported) {
+      status.textContent = t("cardUnsupported");
+    } else if (!st.enabled) {
+      status.textContent = t("cardStatusOff");
+    } else if (st.cards.every((c) => !c)) {
+      status.textContent = t("cardStatusNone");
+    } else {
+      status.textContent = st.cards.map((c, slot) => {
+        if (!c) return t("cardSlotEmpty", { n: slot + 1 });
+        return [c.title, c.value, c.text?.replace(/\s*\n\s*/g, " · ")]
+          .filter(Boolean).join(" · ");
+      }).join("\n");
+    }
   }
   refreshCardStatus = refreshStatus;
 
