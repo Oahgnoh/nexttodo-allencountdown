@@ -83,12 +83,14 @@
   flex: 1;
   min-width: 0;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 2px 6px;
 }
 
 .dname {
-  flex: 0 1 auto;
+  flex: 1 0 auto;
+  max-width: 100%;
   min-width: 0;
   font-size: 13px;
   font-weight: 700;
@@ -101,6 +103,7 @@
 .dpill {
   flex: none;
   display: inline-block;
+  margin-left: auto;
   font-size: 10px;
   font-weight: 650;
   line-height: 1.5;
@@ -113,11 +116,6 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.dpill.today {
-  color: var(--nt-group, var(--nt-text));
-  background: var(--accent);
 }
 
 .dmid {

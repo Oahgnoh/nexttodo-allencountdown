@@ -45,13 +45,13 @@ export default async function runCardTests(m, cards, i18n) {
     const today = D(2024, 12, 22);
 
     // 1) 倒数日未到：完整日期（含星期），无备注无重复时回退单行
-    eq(build([mk()], today), { title: "跨年旅行 · 还剩", value: "3天", text: "2024年12月25日 周三" }, "倒数日生成完整日期卡片");
-    eq(build([mk({ date: "2024-12-23" })], today), { title: "跨年旅行 · 还剩", value: "1天", text: "2024年12月23日 周一" }, "剩余 1 天");
+    eq(build([mk()], today), { title: "跨年旅行 · 距目标日", value: "3天", text: "2024年12月25日 周三" }, "倒数日生成完整日期卡片");
+    eq(build([mk({ date: "2024-12-23" })], today), { title: "跨年旅行 · 距目标日", value: "1天", text: "2024年12月23日 周一" }, "剩余 1 天");
 
     // 2) 有备注：第 2 行优先显示备注，多行与多余空白压平为单行
     eq(
       build([mk({ note: "机票已订好，酒店待确认" })], today),
-      { title: "跨年旅行 · 还剩", value: "3天", text: "2024年12月25日 周三\n机票已订好，酒店待确认" },
+      { title: "跨年旅行 · 距目标日", value: "3天", text: "2024年12月25日 周三\n机票已订好，酒店待确认" },
       "有备注时第 2 行显示备注",
     );
     eq(
@@ -87,7 +87,7 @@ export default async function runCardTests(m, cards, i18n) {
     });
     eq(
       build([lunarBirthday("记得提前订蛋糕")], today),
-      { title: "妈妈的生日 · 还剩", value: "18天", text: "农历腊月初十 · 1月9日\n记得提前订蛋糕" },
+      { title: "妈妈的生日 · 距生日", value: "18天", text: "农历腊月初十 · 1月9日\n记得提前订蛋糕" },
       "农历生日显示农历与公历并优先备注",
     );
     eq(
@@ -102,7 +102,7 @@ export default async function runCardTests(m, cards, i18n) {
     // 6) 纪念日累计与周年
     eq(
       build([mk({ type: "anniversary", date: "2024-09-15", repeat: "none" })], today),
-      { title: "跨年旅行 · 已经", value: "98天", text: "2024年9月15日 周日" },
+      { title: "跨年旅行 · 累计", value: "98天", text: "2024年9月15日 周日" },
       "非每年重复纪念日显示累计天数与完整日期",
     );
     eq(
@@ -117,38 +117,49 @@ export default async function runCardTests(m, cards, i18n) {
     );
     eq(
       build([mk({ type: "anniversary", date: "2024-12-21", repeat: "none", startDayOne: true })], today),
-      { title: "跨年旅行 · 已经", value: "2天", text: "2024年12月21日 周六" },
+      { title: "跨年旅行 · 累计", value: "2天", text: "2024年12月21日 周六" },
       "起始日算第 1 天在卡片上生效",
+    );
+    eq(
+      build([mk({ type: "anniversary", timing: "down", repeat: "yearly", date: "2023-12-25" })], today).title,
+      "跨年旅行 · 距 1 周年",
+      "纪念日倒计时胶囊显示距 N 周年",
+    );
+    eq(
+      build([mk({ type: "anniversary", timing: "down", repeat: "yearly", date: "2030-01-01" })], today).title,
+      "跨年旅行 · 距起始日",
+      "起始日未到胶囊显示距起始日",
     );
 
     // 7) 只取主页排序后的第一条：置顶优先、跟随排序方式
     const a = mk({ id: "a", name: "近的", date: "2024-12-23", order: 1 });
     const b = mk({ id: "b", name: "置顶远的", date: "2025-01-10", pinned: true, order: 2 });
-    eq(build([a, b], today).title, "置顶远的 · 还剩", "置顶条目优先成为最近日子");
+    eq(build([a, b], today).title, "置顶远的 · 距目标日", "置顶条目优先成为最近日子");
     eq(build([a, b], today).text, "2025年1月10日 周五", "置顶条目日期不带名字");
-    eq(build([mk({ id: "x", name: "甲", date: "2024-12-23" }), mk({ id: "y", name: "乙", date: "2024-12-24" })], today, "timeDesc").title, "乙 · 还剩", "时间倒序时卡片跟随排序");
-    eq(build([mk({ id: "x", name: "甲", date: "2024-12-23" }), mk({ id: "y", name: "乙", date: "2024-12-24" })], today, "custom", ["y", "x"]).title, "乙 · 还剩", "自定义排序时卡片跟随顺序");
+    eq(build([mk({ id: "x", name: "甲", date: "2024-12-23" }), mk({ id: "y", name: "乙", date: "2024-12-24" })], today, "timeDesc").title, "乙 · 距目标日", "时间倒序时卡片跟随排序");
+    eq(build([mk({ id: "x", name: "甲", date: "2024-12-23" }), mk({ id: "y", name: "乙", date: "2024-12-24" })], today, "custom", ["y", "x"]).title, "乙 · 距目标日", "自定义排序时卡片跟随顺序");
 
     // 8) 无即将到来的日子 / 归档 / 已过
-    eq(build([mk({ date: "2024-12-20" })], today), { title: "跨年旅行 · 已经", value: "2天", text: "2024年12月20日 周五" }, "只剩已过日子时显示最近一个累计日子");
+    eq(build([mk({ date: "2024-12-20" })], today), { title: "跨年旅行 · 已过", value: "2天", text: "2024年12月20日 周五" }, "只剩已过日子时显示最近一个累计日子");
     eq(build([mk({ archived: true })], today), null, "归档条目不发布卡片");
     eq(build([], today), null, "无条目时返回 null");
 
     // 9) 字段长度上限保护：长名字先截断，title 不超过 20 字，text 不超过 200 字
     const long = build([mk({ name: "很长的名字".repeat(60), note: "很长的备注".repeat(100) })], today);
     eq([[...long.title].length <= 20, [...long.value].length <= 12, [...long.text].length <= 200], [true, true, true], "超长文本被截断到宿主字段上限内");
-    eq(long.title.endsWith(" · 还剩"), true, "长名字截断后仍保留描述字样");
+    eq(long.title.endsWith(" · 距目标日"), true, "长名字截断后仍保留语义说明");
 
     // 9b) 1.6 自绘 html：图标徽章 + 状态色条 + 胶囊 + 颜色类 + 进度环 + 转义 + 体积上限
     const card = build([mk({ note: "机票<a> & 酒店" })], today);
     eq(card.html.startsWith('<div class="dwrap"><div class="dcard a-orange">'), true, "自绘卡片自带容器查询包裹层与颜色类");
     eq(card.html.includes("dstripe"), false, "不再使用左侧贯穿色条，改用淡染渐变");
     eq(card.html.includes('<div class="dbadge"><svg viewBox="0 0 24 24"'), true, "含圆形图标徽章与内联 SVG");
-    eq(card.html.includes('<span class="dpill">还剩</span>'), true, "含状态胶囊");
+    eq(card.html.includes('<span class="dpill">距目标日</span>'), true, "含与主页一致的语义胶囊");
     eq(card.html.includes("机票&lt;a&gt; &amp; 酒店"), true, "备注中的特殊字符被转义");
     eq(card.html.includes("dring"), false, "非重复条目不显示周期进度环");
     eq([...card.html].length <= 16 * 1024, true, "自绘 html 不超过 16KB");
-    eq(build([mk({ date: "2024-12-22" })], today).html.includes('<span class="dpill today">就是今天</span>'), true, "当天胶囊高亮");
+    eq(build([mk({ date: "2024-12-22" })], today).html.includes('class="dpill"'), false, "当天大字已是「就是今天」，不再重复挂胶囊");
+    eq(build([mk({ type: "anniversary", date: "2023-12-22", repeat: "yearly" })], today).html.includes('class="dpill"'), false, "周年当天大字已是第 N 周年，不再重复挂胶囊");
     eq(build([mk({ repeat: "yearly" })], today).html.includes('class="dring"'), true, "重复条目显示周期进度环");
     eq(build([mk({ color: "blue" })], today).html.includes("dcard a-blue"), true, "颜色跟随条目配色");
 
@@ -156,7 +167,7 @@ export default async function runCardTests(m, cards, i18n) {
     globalThis.nt.context = { language: "en" };
     eq(
       build([mk({ note: "Flights booked" })], today),
-      { title: "跨年旅行 · In", value: "3 days", text: "Wed, Dec 25, 2024\nFlights booked" },
+      { title: "跨年旅行 · To target", value: "3 days", text: "Wed, Dec 25, 2024\nFlights booked" },
       "英文卡片文案",
     );
     eq(build([mk({ date: "2024-12-23" })], today).value, "1 day", "英文剩余 1 天单数");
@@ -172,12 +183,12 @@ export default async function runCardTests(m, cards, i18n) {
     const near = mk({ id: "b", name: "考试", date: "2024-12-24" });
     const pinnedTop = mk({ id: "c", name: "置顶项", date: "2025-01-10", pinned: true });
     const list = [far, near, pinnedTop];
-    eq(build(list, today).title, "置顶项 · 还剩", "默认取主页排序第一条（置顶优先）");
-    eq(cards.buildCard(list, today, "timeAsc", [], "a").title, "远行 · 还剩", "指定日子时展示该条，不受主页排序影响");
+    eq(build(list, today).title, "置顶项 · 距目标日", "默认取主页排序第一条（置顶优先）");
+    eq(cards.buildCard(list, today, "timeAsc", [], "a").title, "远行 · 距目标日", "指定日子时展示该条，不受主页排序影响");
     eq(cards.buildCard(list, today, "timeAsc", [], "b").value, "2天", "指定日子的天数按该条计算");
-    eq(cards.buildCard(list, today, "timeAsc", [], "gone").title, "置顶项 · 还剩", "指定条目已删除时回退第一条");
+    eq(cards.buildCard(list, today, "timeAsc", [], "gone").title, "置顶项 · 距目标日", "指定条目已删除时回退第一条");
     const archivedList = [far, { ...near, archived: true }];
-    eq(cards.buildCard(archivedList, today, "timeAsc", [], "b").title, "远行 · 还剩", "指定条目已归档时回退第一条");
+    eq(cards.buildCard(archivedList, today, "timeAsc", [], "b").title, "远行 · 距目标日", "指定条目已归档时回退第一条");
   } finally {
     globalThis.nt.context = prevContext;
   }

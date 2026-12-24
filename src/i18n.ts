@@ -296,8 +296,14 @@ const DICT: Record<string, Pair> = {
   cardStatusOn: ["卡片内容：{content}", "Card: {content}"],
   cardVerbToday: ["就是今天", "Today"],
   cardVerbPassed: ["已经", "For"],
-  cardVerbLeft: ["还剩", "In"],
   cardYearOf: ["第 {n} 周年", "Year {n}"],
+  // 卡片状态胶囊：与主页一致的语义说明（距生日 / 距目标日 / 距 N 周年 / 累计 / 已过）
+  cardPillToBirthday: ["距生日", "To birthday"],
+  cardPillRemaining: ["距目标日", "To target"],
+  cardPillNotYet: ["距起始日", "To start"],
+  cardPillToYears: ["距 {n} 周年", "To year {n}"],
+  cardPillAccumulated: ["累计", "Total"],
+  cardPillElapsed: ["已过", "Passed"],
 };
 
 const MONTHS_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];

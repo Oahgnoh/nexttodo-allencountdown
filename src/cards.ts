@@ -47,13 +47,24 @@ function escapeHtml(s: string): string {
   ));
 }
 
-/** 左上角描述字样：与大字天数连读成「还剩 3 天」「已经 98 天」「就是今天」。 */
-function verbOf(d: Display): string {
-  if (d.captionKey === "today") return t("cardVerbToday");
-  if (d.captionKey === "accumulated" || d.captionKey === "years" || d.captionKey === "elapsed") {
-    return t("cardVerbPassed");
+/** 语义说明：与主页一致（距生日 / 距目标日 / 距 N 周年 / 累计 / 已过）；当天与周年当天沿用短字样。 */
+function statusLabel(d: Display): string {
+  switch (d.captionKey) {
+    case "today": return t("cardVerbToday");
+    case "years": return t("cardVerbPassed");
+    case "accumulated": return t("cardPillAccumulated");
+    case "elapsed": return t("cardPillElapsed");
+    case "notYet": return t("cardPillNotYet");
+    case "toYears": return t("cardPillToYears", { n: d.captionArg ?? 0 });
+    case "toBirthday": return t("cardPillToBirthday");
+    default: return t("cardPillRemaining");
   }
-  return t("cardVerbLeft");
+}
+
+/** 胶囊：当天已由大字「就是今天」说明、周年当天已由大字「第 N 周年」说明，不再重复挂胶囊。 */
+function pillOf(d: Display): string {
+  if (d.captionKey === "today" || d.captionKey === "years") return "";
+  return statusLabel(d);
 }
 
 /** 下方说明第 1 行：完整日期与星期；农历条目显示农历及对应公历；周年当天补「第 N 周年」。 */
@@ -126,8 +137,7 @@ function ringHtml(e: Entry, d: Display, today: Date): string {
 export function cardHtml(e: Entry, d: Display, today: Date): string {
   const color = normalizeColor(e.color, e.type);
   const icon = ICON_PATHS[normalizeIcon(e.icon, e.type)] ?? ICON_PATHS.heart;
-  const verb = verbOf(d);
-  const pillClass = d.captionKey === "today" ? "dpill today" : "dpill";
+  const pill = pillOf(d);
   const word = d.captionKey === "today" || d.captionKey === "years";
   const num = word
     ? escapeHtml(d.captionKey === "years" && d.captionArg
@@ -141,7 +151,8 @@ export function cardHtml(e: Entry, d: Display, today: Date): string {
   return `<div class="dwrap"><div class="dcard a-${color}">`
     + `<div class="dtop"><div class="dbadge"><svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg></div>`
     + `<div class="dhead"><div class="dname">${escapeHtml(e.name)}</div>`
-    + `<span class="${pillClass}">${escapeHtml(verb)}</span></div></div>`
+    + (pill ? `<span class="dpill">${escapeHtml(pill)}</span>` : "")
+    + `</div></div>`
     + `<div class="dmid"><div class="dnum${word ? " word" : ""}">${num}</div>${ring}</div>`
     + `<div class="dsub"><span class="ddate">${escapeHtml(date)}</span>`
     + (detail ? `<span class="dnote">${escapeHtml(detail)}</span>` : "")
@@ -164,10 +175,10 @@ export function buildCard(
   const { entry, display } = target;
   const d = display;
 
-  // 左上角：日子名 + 描述字样（描述与大字天数连读）
-  const verb = verbOf(d);
-  const nameMax = Math.max(1, TITLE_MAX - [...verb].length - 3);
-  const title = `${clamp(entry.name, nameMax)} · ${verb}`;
+  // 左上角：日子名 + 语义说明（距生日 / 距目标日 / 距 N 周年 / 累计 / 已过）
+  const label = statusLabel(d);
+  const nameMax = Math.max(1, TITLE_MAX - [...label].length - 3);
+  const title = `${clamp(entry.name, nameMax)} · ${label}`;
 
   // 大字：纯天数，如「3天」「100天」；当天没有天数，留空不占地方
   const value = d.captionKey === "today"
