@@ -2154,6 +2154,7 @@ html[data-scheme="dark"] .picker-overlay {
   }
   html[data-layout="wide"] .card-item {
     display: flex;
+    min-width: 0;
     background: var(--nt-group);
     border-radius: var(--nt-radius);
     box-shadow: var(--nt-card-edge);
@@ -2163,6 +2164,8 @@ html[data-scheme="dark"] .picker-overlay {
   }
   html[data-layout="wide"] .card-item .card {
     flex: 1 1 auto;
+    /* 长标题和倒计时是 flex 的默认最小内容宽度；不归零会把卡片撑出外层并被裁切。 */
+    min-width: 0;
   }
   html[data-layout="wide"] .card-item .card::before {
     display: none;

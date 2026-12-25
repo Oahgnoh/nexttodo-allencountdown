@@ -107,6 +107,14 @@ function countHtml(d: Display): string {
     : `<b>${escapeHtml(d.number)}</b><span>${escapeHtml(dayUnit(d.number))}</span>`;
 }
 
+/** 桌面卡片由宿主按内容决定行高，小组件则给卡片固定高度。
+ *  `.dsizer` 用一份不参与辅助技术的副本来撑开自动行高；`.dfit` 在同一高度内
+ *  按容器高度排版，让矮小组件仍能收起次要信息，而不必给桌面卡片强加固定高度。 */
+function frameCard(body: string): string {
+  return `<div class="dwrap"><div class="dfit">${body}</div>`
+    + `<div class="dsizer" aria-hidden="true">${body}</div></div>`;
+}
+
 /** 自绘卡片 HTML：圆形图标徽章 + 左侧淡染渐变 + 同色胶囊 + 大数字 + 日期/备注。 */
 export function cardHtml(e: Entry, d: Display): string {
   const color = normalizeColor(e.color, e.type);
@@ -116,7 +124,7 @@ export function cardHtml(e: Entry, d: Display): string {
   const date = dateLine(e, d, false);
   const detail = detailLine(e);
 
-  return `<div class="dwrap"><div class="dcard a-${color}">`
+  return frameCard(`<div class="dcard a-${color}">`
     + `<div class="dtop"><div class="dbadge"><svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg></div>`
     + `<div class="dhead"><div class="dname">${escapeHtml(e.name)}</div>`
     + (pill ? `<span class="dpill">${escapeHtml(pill)}</span>` : "")
@@ -124,12 +132,12 @@ export function cardHtml(e: Entry, d: Display): string {
     + `<div class="dmid"><div class="dnum${word ? " word" : ""}">${countHtml(d)}</div></div>`
     + `<div class="dsub"><span class="ddate">${escapeHtml(date)}</span>`
     + (detail ? `<span class="dnote">${escapeHtml(detail)}</span>` : "")
-    + `</div></div></div>`;
+    + `</div></div>`);
 }
 
 /** 列表卡 HTML：三行等高均分，每行「圆形徽章 + 名字/语义胶囊 + 天数 + 日期副行」，按条目配色。 */
 export function listCardHtml(rows: Array<{ entry: Entry; display: Display }>): string {
-  return `<div class="dwrap"><div class="lcard">` + rows.map(({ entry, display: d }) => {
+  return frameCard(`<div class="lcard">` + rows.map(({ entry, display: d }) => {
     const color = normalizeColor(entry.color, entry.type);
     const icon = ICON_PATHS[normalizeIcon(entry.icon, entry.type)] ?? ICON_PATHS.heart;
     const pill = pillOf(d);
@@ -140,7 +148,7 @@ export function listCardHtml(rows: Array<{ entry: Entry; display: Display }>): s
       + (pill ? `<span class="lpill">${escapeHtml(pill)}</span>` : "")
       + `</div><div class="lsub">${escapeHtml(dateLine(entry, d, false))}</div></div>`
       + `<div class="lnum${word ? " word" : ""}">${countHtml(d)}</div></div>`;
-  }).join("") + `</div></div>`;
+  }).join("") + `</div>`);
 }
 
 /** 生成单张卡片内容：默认取主页排序后的第 slot+1 条（置顶优先、再按当前排序）；

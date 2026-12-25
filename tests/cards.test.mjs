@@ -1,4 +1,6 @@
 /** 插件卡片内容生成与差量同步的单元测试（纯函数，不依赖浏览器）。 */
+import { readFileSync } from "node:fs";
+
 export default async function runCardTests(m, cards, i18n) {
   let pass = 0;
   let fail = 0;
@@ -151,7 +153,9 @@ export default async function runCardTests(m, cards, i18n) {
 
     // 9b) 1.6 自绘 html：图标徽章 + 状态色条 + 胶囊 + 颜色类 + 进度环 + 转义 + 体积上限
     const card = build([mk({ note: "机票<a> & 酒店" })], today);
-    eq(card.html.startsWith('<div class="dwrap"><div class="dcard a-orange">'), true, "自绘卡片自带容器查询包裹层与颜色类");
+    eq(card.html.startsWith('<div class="dwrap"><div class="dfit"><div class="dcard a-orange">'), true, "自绘卡片自带适应高度的容器查询包裹层与颜色类");
+    eq(card.html.includes('</div></div><div class="dsizer" aria-hidden="true"><div class="dcard a-orange">'), true, "自绘卡片另存一份仅供测量自然高度的副本");
+    eq((card.html.match(/class="dcard a-orange"/g) || []).length, 2, "自绘卡片可见副本和测量副本各一份");
     eq(card.html.includes("dstripe"), false, "不再使用左侧贯穿色条，改用淡染渐变");
     eq(card.html.includes('<div class="dbadge"><svg viewBox="0 0 24 24"'), true, "含圆形图标徽章与内联 SVG");
     eq(card.html.includes('<span class="dpill">距目标日</span>'), true, "含与主页一致的语义胶囊");
@@ -221,8 +225,10 @@ export default async function runCardTests(m, cards, i18n) {
     eq(listCard.title, "倒数纪念日 · 前三项", "列表卡标题");
     eq(listCard.value, undefined, "列表卡不设单一大字 value");
     eq(listCard.text, "置顶一 · 19天 · 距目标日\n置顶二 · 29天 · 距目标日\n置顶三 · 39天 · 距目标日", "列表卡纯文本取前三项摘要");
-    eq(listCard.html.startsWith('<div class="dwrap"><div class="lcard">'), true, "列表卡使用容器查询包裹层");
-    eq((listCard.html.match(/class="lrow a-/g) || []).length, 3, "列表卡含三行条目");
+    eq(listCard.html.startsWith('<div class="dwrap"><div class="dfit"><div class="lcard">'), true, "列表卡使用适应高度的容器查询包裹层");
+    eq(listCard.html.includes('</div></div><div class="dsizer" aria-hidden="true"><div class="lcard">'), true, "列表卡另存一份仅供测量自然高度的副本");
+    eq((listCard.html.split('<div class="dsizer"')[0].match(/class="lrow a-/g) || []).length, 3, "列表卡可见副本含三行条目");
+    eq((listCard.html.match(/class="lrow a-/g) || []).length, 6, "列表卡测量副本也保留三行，供自动行高测量");
     eq(listCard.html.includes('<span class="lname">置顶一</span>'), true, "列表卡显示名字");
     eq(listCard.html.includes('<span class="lpill">距目标日</span>'), true, "列表卡每行显示语义胶囊");
     eq(listCard.html.includes('<div class="lsub">2025年1月10日 周五</div>'), true, "列表卡每行显示日期副行");
@@ -245,6 +251,21 @@ export default async function runCardTests(m, cards, i18n) {
     globalThis.nt.context = { language: "zh" };
   } finally {
     globalThis.nt.context = prevContext;
+  }
+
+  // 14) 容器查询的两层职责不能合并：外层提供宽度查询和自然行高，内层提供定高宿主所需的高度查询。
+  {
+    const css = readFileSync(new URL("../cards.css", import.meta.url), "utf8")
+      .replace(/\/\*[\s\S]*?\*\//g, "")
+      .replace(/\s+/g, "");
+    const block = (selector) => (css.match(new RegExp(selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\{([^}]*)\\}")) || [])[1] || "";
+    const wrap = block(".dwrap");
+    const fit = block(".dfit");
+    const sizer = block(".dsizer");
+    eq(wrap.includes("container-type:inline-size") && !wrap.includes("container-type:size"), true, "外层只做宽度查询，不截断自动行高");
+    eq(fit.includes("position:absolute") && fit.includes("container-type:size"), true, "可见层铺满容器，供定高小组件做高度查询");
+    eq(sizer.includes("visibility:hidden") && sizer.includes("pointer-events:none"), true, "自然高度副本不可见且不拦截交互");
+    eq(css.includes("@container(max-height:") && css.includes(".dsub") && css.includes(".lsub"), true, "保留定高小组件的紧凑高度分支");
   }
 
   const total = pass + fail;
