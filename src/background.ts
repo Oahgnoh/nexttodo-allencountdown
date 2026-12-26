@@ -1,7 +1,10 @@
-/** 插件后台：滚动补排近 30 天内的日期提醒，并接收通知点击 / 按钮事件。 */
+/** 插件后台：处理 Agent 动作、日期提醒、卡片和通知点击。 */
 
+import { registerAgentActions } from "./agent";
 import { TAP_KEY, entryIdFromNoticeId, syncReminders } from "./reminders";
 import { syncCards } from "./cards";
+
+registerAgentActions();
 
 /** 通知点击（点通知本身 action 为 null，点「查看」按钮为 open）：记下条目，等主页打开时直达详情。 */
 nt.on("notification", ({ id }) => {

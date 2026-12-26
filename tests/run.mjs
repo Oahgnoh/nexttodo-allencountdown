@@ -1,4 +1,4 @@
-/** 把 src/model.ts 与 src/icons.ts 转成 CommonJS 后运行 tests/model.test.mjs。 */
+/** 将测试使用的源码模块转成 CommonJS，运行插件回归测试。 */
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -6,7 +6,7 @@ import { createRequire } from "node:module";
 import ts from "typescript";
 
 const dir = mkdtempSync(join(tmpdir(), "countdown-test-"));
-for (const name of ["icons", "lunar", "model", "i18n", "entry-date", "zodiac", "prefs", "reminders", "cards", "form-dialog-data"]) {
+for (const name of ["icons", "lunar", "model", "i18n", "entry-date", "zodiac", "prefs", "reminders", "cards", "form-dialog-data", "agent"]) {
   const src = readFileSync(new URL(`../src/${name}.ts`, import.meta.url), "utf8");
   const out = ts.transpileModule(src, {
     compilerOptions: {
@@ -38,8 +38,10 @@ const { default: runModelTests } = await import("./model.test.mjs");
 const { default: runReminderTests } = await import("./reminders.test.mjs");
 const { default: runCardTests } = await import("./cards.test.mjs");
 const { default: runFormDialogTests } = await import("./form-dialog.test.mjs");
+const { default: runAgentTests } = await import("./agent.test.mjs");
 const okModel = await runModelTests(model, i18n, lunar, entryDate, zodiac);
 const okReminders = await runReminderTests(model, reminders, i18n, lunar, prefs);
 const okCards = await runCardTests(model, cards, i18n);
 await runFormDialogTests(model, formDialog);
+await runAgentTests(model, require(join(dir, "agent.js")));
 process.exit(okModel && okReminders && okCards ? 0 : 1);

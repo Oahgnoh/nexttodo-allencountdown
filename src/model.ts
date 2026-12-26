@@ -82,6 +82,15 @@ export async function loadEntries(): Promise<Entry[]> {
   return entries;
 }
 
+/** 按键读取，不能把记录内错误的 ID 当成另一条记录来修改。 */
+export async function loadEntry(id: string): Promise<Entry | null> {
+  const raw = await nt.storage.get(PREFIX + id);
+  if (raw === undefined) return null;
+  const entry = normalizeEntry(raw);
+  if (!entry || entry.id !== id) throw new Error("Invalid stored entry");
+  return entry;
+}
+
 /** 把外部数据（备份导入）校验并迁移为当前格式；不符合条目结构时返回 null。 */
 export function normalizeEntry(raw: unknown): Entry | null {
   return isEntry(raw) ? migrate(raw) : null;
@@ -260,10 +269,8 @@ export async function saveEditedEntry(
   let approved: Entry | undefined;
   let attempt = 0;
   for (;;) {
-    const raw = await nt.storage.get(key);
-    if (raw === undefined) return { status: "missing" };
-    const latest = normalizeEntry(raw);
-    if (!latest || latest.id !== base.id) throw new Error("Invalid stored entry");
+    const latest = await loadEntry(base.id);
+    if (!latest) return { status: "missing" };
 
     const pending = changed.filter((field) => fieldChanged(latest, draft, field));
     if (!pending.length) return { status: "saved", entry: latest };
