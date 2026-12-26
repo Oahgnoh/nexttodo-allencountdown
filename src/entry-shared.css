@@ -1,0 +1,104 @@
+/* 主页详情和独立表单共用的滚动条、字段与徽章。 */
+
+html,
+body,
+* {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+*::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* 字段组：NextTodo 原生 nt-row；分隔线左右等距居中，沿用宿主 --nt-separator-inset（inset/full 设置） */
+.fields {
+  display: flex;
+  flex-direction: column;
+  /* 先按宿主主题取出描边色，再把继承给 nt-row 的描边变量置透明以隐藏宿主偏左的分隔线 */
+  --nt-row-sep: var(--nt-outline-variant);
+}
+
+.fields nt-row {
+  position: relative;
+  font-size: 16px;
+  --nt-outline-variant: transparent;
+}
+
+/* 相邻字段行之间的居中分隔线：左右使用相同的 insets，长度两边一致 */
+.fields nt-row + nt-row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: var(--nt-separator-inset, 16px);
+  right: var(--nt-separator-inset, 16px);
+  border-top: 0.5px solid var(--nt-row-sep);
+  pointer-events: none;
+}
+
+.fields nt-row + nt-row[hidden]::before {
+  display: none;
+}
+
+.field-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  vertical-align: middle;
+}
+
+.field-icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  color: var(--nt-text-variant);
+}
+
+.field-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.field-value {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 64%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--nt-text-variant);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- 置顶生日周岁徽章（统一金属铭牌：小圆角 + 顶部镜面高光 + 底部倒角 + 1px 金属描边） ---------- */
+/* 金属色值固定在 src/badge.ts，由 JS 注入下列变量，避免写死主题外的颜色 */
+.age-badge {
+  flex: none;
+  display: inline-flex;
+  align-items: baseline;
+  line-height: 1.2;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  padding: 2.5px 8px 3px;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--b-ink);
+  background:
+    linear-gradient(180deg, var(--b-sheen-soft) 0%, transparent 44%),
+    linear-gradient(135deg, var(--m1) 0%, var(--m2) 24%, var(--m3) 50%, var(--m4) 74%, var(--m5) 100%);
+  box-shadow:
+    inset 0 1px 0 var(--b-sheen),
+    inset 0 -1.2px 1.5px var(--b-bevel),
+    0 2px 5px var(--b-shadow),
+    0 0 0 1px var(--b-ring);
+  text-shadow: 0 1px 0 var(--b-hi);
+}

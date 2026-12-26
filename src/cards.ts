@@ -299,22 +299,3 @@ export function syncCards(): Promise<void> {
     })();
   });
 }
-
-export interface CardStatus {
-  supported: boolean;
-  enabled: boolean;
-  cards: Array<Card | null>;
-}
-
-/** 设置页用：宿主是否支持卡片、开关状态，以及当前已发布的四张卡片（用于展示预览）。 */
-export async function cardStatus(): Promise<CardStatus> {
-  const supported = cardsSupported();
-  const enabled = savedCardEnabled();
-  if (!supported || !enabled) return { supported, enabled, cards: [] };
-  const list = typeof nt.cards.list === "function" ? await nt.cards.list() : [];
-  const current = new Map(list.map((x) => [x.name, x.card]));
-  return { supported, enabled, cards: CARD_NAMES.map((name) => current.get(name) ?? null) };
-}
-
-/** 设置页状态预览用：第 4 张是列表卡，不是可配置槽位。 */
-export const isListCardSlot = (slot: number): boolean => slot >= CARD_SLOTS;

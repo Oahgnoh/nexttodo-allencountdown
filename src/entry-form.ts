@@ -1,5 +1,6 @@
 import "./base.css";
-import "./style.css";
+import "./entry-shared.css";
+import "./form.css";
 import { syncContext } from "./env";
 import { showForm } from "./form";
 import { checkpointFormDraft, formEntryJson } from "./form-dialog-data";

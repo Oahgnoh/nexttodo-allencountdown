@@ -1,4 +1,5 @@
 import "./base.css";
+import "./entry-shared.css";
 import "./style.css";
 import {
   type Display,

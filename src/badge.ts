@@ -63,7 +63,7 @@ const PALETTES: Record<BadgeTone, BadgePalette> = {
   },
 };
 
-/** 给元素套上某一种金属徽章的配色变量（与 style.css 里的 .age-badge 配合）。 */
+/** 给元素套上某一种金属徽章的配色变量（与共享的 .age-badge 配合）。 */
 export function stampBadge(node: HTMLElement, tone: BadgeTone): void {
   const p = PALETTES[tone];
   node.style.setProperty("--m1", p.m1);

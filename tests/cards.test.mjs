@@ -184,7 +184,7 @@ export default async function runCardTests(m, cards, i18n) {
     eq(build([mk({ type: "anniversary", date: "2023-12-22", repeat: "yearly" })], today).text, "Fri, Dec 22, 2023 · Year 1\nYearly (anniversary)", "英文周年文案");
     eq(build([mk({ type: "anniversary", date: "2023-12-22", repeat: "yearly" })], today).html.includes('<span class="dpill">Year 1</span>'), true, "英文累计周年胶囊");
     eq(build([mk({ type: "anniversary", date: "2024-12-21" })], today).value, "1 day", "英文累计天数单数");
-    eq(i18n.t("cardStatusOn", { content: "A · B" }), "Card: A · B", "设置页卡片状态文案");
+    eq(i18n.t("cardEntryLabel", { n: 3 }), "Card 3 · Day shown", "设置页卡片选择行文案");
 
     // 11) 指定展示某条日子：优先于主页排序；失效（删除 / 归档）回退第一条
     globalThis.nt.context = { language: "zh" };
@@ -202,7 +202,7 @@ export default async function runCardTests(m, cards, i18n) {
     // 12) 三张卡片：默认对应置顶第 1/2/3 个日子（不足按顺序补普通日子），标题带序号
     eq(cards.CARD_NAMES, ["card-1", "card-2", "card-3", "card-list"], "发布三张单卡加一张前三项列表卡");
     eq(cards.CARD_SLOTS, 3, "可配置槽位仍为三张单卡");
-    eq(cards.isListCardSlot(3), true, "第 4 张为列表卡槽位");
+    eq(cards.CARD_NAMES.slice(cards.CARD_SLOTS), ["card-list"], "仅列表卡不占用可配置槽位");
     const p1 = mk({ id: "p1", name: "置顶一", date: "2025-01-10", pinned: true });
     const p2 = mk({ id: "p2", name: "置顶二", date: "2025-01-20", pinned: true });
     const p3 = mk({ id: "p3", name: "置顶三", date: "2025-01-30", pinned: true });
