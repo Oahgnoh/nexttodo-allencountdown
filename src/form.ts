@@ -330,14 +330,14 @@ export function showForm(opts: FormSheetOptions): FormSheet {
       ev.stopPropagation();
       return;
     }
-    if (iconSheet.classList.contains("open")) {
-      ev.preventDefault();
-      ev.stopPropagation();
-      closeIconSheet(true);
-    } else if (pickerOpen()) {
+    if (pickerOpen()) {
       ev.preventDefault();
       ev.stopPropagation();
       closePicker();
+    } else if (iconSheet.classList.contains("open")) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      closeIconSheet(true);
     }
   };
   document.addEventListener("keydown", onEscape, true);
@@ -372,6 +372,7 @@ export function showForm(opts: FormSheetOptions): FormSheet {
   const dateRow = dateField.row;
   const dateValue = dateField.val;
   dateRow.setAttribute("aria-haspopup", "dialog");
+  dateRow.setAttribute("aria-expanded", "false");
 
   // ---- 历法切换（只对生日 / 纪念日开放）：公历与农历共用同一套滚轮弹窗 ----
   let refreshRepeatRow: () => void = () => {};
@@ -396,7 +397,7 @@ export function showForm(opts: FormSheetOptions): FormSheet {
       const mode = seg.value === "lunar" ? "lunar" : "solar";
       if (isYearlessBirthday(draft)) {
         // 没有出生年就无法换算历法，让用户核对新历法的月日，取消不改原值。
-        openPicker(mode);
+        openPicker(mode, seg);
         return;
       }
       if (mode === "lunar") {
@@ -415,7 +416,6 @@ export function showForm(opts: FormSheetOptions): FormSheet {
         draft.lunar = null;
       }
       refreshRepeatRow();
-      if (pickerKind) closePicker();
       dateValue.textContent = dateDisplay();
       updateSummary();
       if (!errDate.hidden) {
@@ -553,20 +553,23 @@ export function showForm(opts: FormSheetOptions): FormSheet {
     return normalizeSolar({ year: base.getFullYear(), month: base.getMonth() + 1, day: base.getDate() });
   };
 
-  // 在宿主弹窗的滚动区内展开日期选择器，避免另一个抽屉被 iframe 裁切。
+  // 宿主滚动的是整个 iframe，iframe 本身可能比可见区域高。遮罩覆盖表单，卡片只占可见部分。
   const pickerOverlay = el("div", "picker-overlay");
-  pickerOverlay.hidden = true;
+  const pickerViewport = el("div", "picker-viewport");
   const pickerSheet = el("section", "sheet picker-sheet");
-  pickerSheet.setAttribute("role", "group");
+  pickerSheet.setAttribute("role", "dialog");
+  pickerSheet.setAttribute("aria-modal", "true");
+  pickerSheet.setAttribute("aria-labelledby", "picker-title");
   pickerSheet.tabIndex = -1;
   const pkHead = el("div", "sheet-head picker-sheet-head");
   const pkTitle = el("h2", "sheet-title");
+  pkTitle.id = "picker-title";
   pkHead.append(pkTitle);
   const pkClose = el("button", "sheet-close");
   pkClose.type = "button";
   pkClose.setAttribute("aria-label", t("close"));
   pkClose.append(iconEl("x", 20));
-  pkClose.addEventListener("click", () => closePicker(true));
+  pkClose.addEventListener("click", closePicker);
   pkHead.append(pkClose);
   const pickerBody = el("div", "picker-body");
   if (draft.type === "birthday") {
@@ -582,13 +585,51 @@ export function showForm(opts: FormSheetOptions): FormSheet {
   const pkCancel = ntEl("nt-button", "d-cancel picker-cancel");
   pkCancel.setAttribute("variant", "text");
   pkCancel.textContent = t("cancel");
-  pkCancel.addEventListener("click", () => closePicker(true));
+  pkCancel.addEventListener("click", closePicker);
   const pkOk = ntEl("nt-button", "picker-ok");
   pkOk.textContent = t("lunarConfirm");
   pkOk.addEventListener("click", () => confirmPicker());
   pkActions.append(pkCancel, pkOk);
   pickerSheet.append(pkHead, pickerBody, pkActions);
-  pickerOverlay.append(pickerSheet);
+  pickerViewport.append(pickerSheet);
+  pickerOverlay.append(pickerViewport);
+  pickerOverlay.addEventListener("click", (ev) => {
+    if (ev.target === pickerOverlay || ev.target === pickerViewport) closePicker();
+  });
+
+  let pickerTrigger: HTMLElement = dateRow;
+  let pickerObserver: IntersectionObserver | undefined;
+  function fitPicker() {
+    if (typeof IntersectionObserver === "undefined") {
+      pickerSheet.focus({ preventScroll: true });
+      return;
+    }
+    // 不用 display:none，原生滚轮挂载时需要测量选中行。
+    pickerViewport.classList.add("measuring");
+    pickerObserver = new IntersectionObserver((entries, observer) => {
+      if (observer !== pickerObserver) return;
+      const frame = entries.find((entry) => entry.target === pickerOverlay);
+      if (!frame) {
+        // 宿主等高滚动时遮罩的相交比例不变；原可见区被裁切后重新取一次交集。
+        if (entries.some((entry) => entry.boundingClientRect.height - entry.intersectionRect.height > 1)) {
+          observer.unobserve(pickerOverlay);
+          observer.observe(pickerOverlay);
+        }
+        return;
+      }
+      if (!frame.intersectionRect.height) return;
+      const top = Math.ceil(frame.intersectionRect.top - frame.boundingClientRect.top);
+      const bottom = Math.ceil(frame.boundingClientRect.bottom - frame.intersectionRect.bottom);
+      pickerViewport.style.top = `${top}px`;
+      pickerViewport.style.bottom = `${bottom}px`;
+      if (pickerViewport.classList.contains("measuring")) {
+        pickerViewport.classList.remove("measuring");
+        pickerSheet.focus({ preventScroll: true });
+        observer.observe(pickerViewport);
+      }
+    }, { threshold: Array.from({ length: 201 }, (_, i) => i / 200) });
+    pickerObserver.observe(pickerOverlay);
+  }
 
   function updatePickerHint() {
     if (monthDayOnly.checked) {
@@ -712,35 +753,35 @@ export function showForm(opts: FormSheetOptions): FormSheet {
     }
   }
 
-  function openPicker(kind: PickerKind) {
-    if (kind === "lunar" && !canLunar) return;
-    if (iconSheet.classList.contains("open")) closeIconSheet();
+  function openPicker(kind: PickerKind, trigger = dateRow) {
+    if (busy || closed || choosing || pickerOpen() || (kind === "lunar" && !canLunar)) return;
+    pickerTrigger = trigger;
     pickerKind = kind;
     preferredDay = null;
     monthDayOnly.checked = isYearlessBirthday(draft);
     if (kind === "lunar") lunarState = initialLunar();
     else solarState = initialSolar();
-    const title = t(kind === "lunar" ? "lunarPickerTitle" : "solarPickerTitle");
-    pkTitle.textContent = title;
-    pickerSheet.setAttribute("aria-label", title);
-    dateRow.after(pickerOverlay);
-    pickerOverlay.hidden = false;
+    pkTitle.textContent = t(kind === "lunar" ? "lunarPickerTitle" : "solarPickerTitle");
+    dateRow.setAttribute("aria-expanded", "true");
+    sheet.inert = true;
+    document.body.append(pickerOverlay);
+    fitPicker();
     renderPicker();
     updatePickerHint();
-    requestAnimationFrame(() => {
-      if (pickerKind !== kind) return;
-      pickerSheet.focus({ preventScroll: true });
-      pickerSheet.scrollIntoView({ block: "nearest" });
-    });
+    pickerSheet.scrollTop = 0;
+    pickerBody.scrollTop = 0;
   }
 
-  function closePicker(focusBack = false) {
+  function closePicker() {
     if (!pickerKind) return;
     pickerKind = null;
+    pickerObserver?.disconnect();
+    pickerObserver = undefined;
     if (calendarSeg) calendarSeg.value = draft.lunar ? "lunar" : "solar";
-    pickerOverlay.hidden = true;
     pickerOverlay.remove();
-    if (focusBack) dateRow.focus();
+    sheet.inert = false;
+    dateRow.setAttribute("aria-expanded", "false");
+    pickerTrigger.focus({ preventScroll: true });
   }
 
   function confirmPicker() {
@@ -773,13 +814,11 @@ export function showForm(opts: FormSheetOptions): FormSheet {
       errDate.hidden = true;
       errDate.textContent = "";
     }
-    closePicker(true);
+    closePicker();
   }
 
   dateRow.addEventListener("click", () => {
-    if (iconSheet.classList.contains("open")) closeIconSheet();
-    if (pickerKind) closePicker();
-    else openPicker(canLunar && draft.lunar ? "lunar" : "solar");
+    openPicker(canLunar && draft.lunar ? "lunar" : "solar");
   });
   // 计时方式行先占位声明，供「重复」变更时联动显隐
   let timingRow: HTMLElement | undefined;
@@ -1059,7 +1098,7 @@ export function showForm(opts: FormSheetOptions): FormSheet {
     back() {
       if (busy || closed || choosing) return;
       if (pickerOpen()) {
-        closePicker(true);
+        closePicker();
         return;
       }
       if (iconSheet.classList.contains("open")) {

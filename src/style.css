@@ -1088,23 +1088,6 @@ html.host-form body {
   outline: none;
 }
 
-.host-form .picker-overlay:not([hidden]) {
-  position: static;
-  display: block;
-  padding: 0;
-  background: none;
-  animation: none;
-}
-
-.host-form .picker-sheet {
-  max-width: none;
-  max-height: none;
-  padding-bottom: 0;
-  border-radius: 0;
-  box-shadow: none;
-  animation: none;
-}
-
 @keyframes fade-in {
   from {
     opacity: 0;
@@ -1305,28 +1288,42 @@ html.host-form body {
 .picker-overlay {
   position: fixed;
   inset: 0;
-  /* 盖在表单浮层（z-index 60）之上 */
   z-index: 70;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
+  overflow: hidden;
+  overscroll-behavior: contain;
   background: color-mix(in srgb, var(--nt-text) 32%, transparent);
   animation: fade-in 0.18s ease;
 }
 
 html[data-scheme="dark"] .picker-overlay {
-  background: color-mix(in srgb, var(--nt-text) 18%, transparent);
+  background: color-mix(in srgb, var(--nt-surface) 55%, transparent);
+  -webkit-backdrop-filter: brightness(0.6);
+  backdrop-filter: brightness(0.6);
 }
 
-.picker-overlay[hidden] {
-  display: none;
+.picker-viewport {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-top: 8px;
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.picker-viewport.measuring {
+  visibility: hidden;
+}
+
+html .picker-viewport.measuring .picker-sheet {
+  animation: none;
 }
 
 .picker-sheet {
   width: 100%;
-  max-width: 440px;
-  max-height: min(86vh, 560px);
-  max-height: min(86dvh, 560px);
+  max-height: 100%;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   background:
@@ -1339,7 +1336,8 @@ html[data-scheme="dark"] .picker-overlay {
   box-shadow: 0 -1px 0 var(--nt-outline-variant), 0 -18px 44px color-mix(in srgb, var(--nt-outline) 34%, transparent);
   -webkit-backdrop-filter: var(--nt-card-backdrop, none);
   backdrop-filter: var(--nt-card-backdrop, none);
-  overflow: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding-bottom: env(safe-area-inset-bottom, 0px);
   animation: sheet-up 0.26s cubic-bezier(0.2, 0.9, 0.25, 1);
 }
@@ -1350,11 +1348,20 @@ html[data-scheme="dark"] .picker-overlay {
 }
 
 .picker-sheet-head {
-  padding: 14px 10px 2px 20px;
+  padding: 8px 10px 2px 20px;
 }
 
 .picker-body {
-  padding: 2px 12px 0;
+  min-height: 64px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 2px 12px 4px;
+}
+
+.month-day-row {
+  display: block;
+  min-height: 44px;
+  margin-bottom: 4px;
 }
 
 .picker-wheels {
@@ -1395,21 +1402,24 @@ html[data-scheme="dark"] .picker-overlay {
   font-variant-numeric: tabular-nums;
 }
 
-.picker-actions {
-  margin-top: 10px;
-  padding: 0 12px 10px;
+.dialog-actions.picker-actions {
+  flex: none;
+  margin-top: 4px;
+  padding: 8px 16px 10px;
+  border-top: 1px solid var(--nt-outline-variant);
 }
 
-@media (min-width: 600px) {
-  .picker-overlay {
-    align-items: center;
-    padding: 24px;
-  }
-  .picker-sheet {
-    border-radius: var(--nt-radius);
-    max-height: min(84vh, 540px);
-    animation: fade-in 0.18s ease;
-  }
+html[data-layout="wide"] .picker-viewport {
+  align-items: center;
+  padding: 12px;
+}
+
+html[data-layout="wide"] .picker-sheet {
+  max-width: 380px;
+  border-radius: var(--nt-radius);
+  box-shadow: 0 0 0 1px var(--nt-outline-variant), 0 10px 32px color-mix(in srgb, var(--nt-outline) 24%, transparent);
+  padding-bottom: 0;
+  animation: fade-in 0.18s ease;
 }
 
 .note-card {
