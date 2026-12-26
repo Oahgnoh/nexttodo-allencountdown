@@ -309,6 +309,7 @@
   justify-content: center;
   width: 30px;
   height: 30px;
+  min-height: 0; /* 覆盖宿主按钮的 40px 下限，点击热区仍由 ::after 扩展 */
   padding: 0;
   border: 0;
   border-radius: 50%;
