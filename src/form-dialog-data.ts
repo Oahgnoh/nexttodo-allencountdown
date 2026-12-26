@@ -1,4 +1,4 @@
-import { entryEditKey, isValidDate, normalizeEntry, saveEditedEntry, saveEntry, type Entry } from "./model";
+import { entryEditKey, isValidEntryDate, normalizeEntry, saveEditedEntry, saveEntry, type Entry } from "./model";
 import { t } from "./i18n";
 
 /** 跨 iframe 传递可序列化的表单记录。 */
@@ -57,7 +57,7 @@ export async function runFormDialog(title: string, initial: Entry, isNew: boolea
       const out = result && typeof result === "object" && !Array.isArray(result) ? result : null;
       if (out?.kind === "discard") return discard(matchingDraft(out.draft, initial));
       const submitted = out?.kind === "submit" ? matchingDraft(out.draft, initial) : null;
-      if (!submitted || !submitted.name.trim() || !isValidDate(submitted.date)) {
+      if (!submitted || !submitted.name.trim() || !isValidEntryDate(submitted)) {
         const checkpoint = await nt.device.storage.get(key).catch(() => undefined);
         return discard(matchingDraft(checkpoint, initial) ?? retryDraft);
       }

@@ -12,6 +12,7 @@ import {
   diffDays,
   effectiveRepeat,
   isLunarEntry,
+  isYearlessBirthday,
   effectiveCustomOrder,
   loadEntries,
   mergeCustomOrder,
@@ -1282,7 +1283,8 @@ function detailView(): HTMLElement {
   };
   // 农历条目：只在原本展示公历日期的位置替换成农历日期，不额外叠加说明
   const lunar = isLunarEntry(e) && e.lunar ? e.lunar : null;
-  const baseDate = parseDate(e.date);
+  const yearless = isYearlessBirthday(e);
+  const baseDate = yearless ? d.target : parseDate(e.date);
   const baseLunar = lunar ? solarToLunar(baseDate) : null;
   const lunarMain = lunar ? lunarLabelWithYear(lunar, baseLunar?.year ?? baseDate.getFullYear()) : "";
   const lunarOfDate = (date: Date) => {
@@ -1319,7 +1321,7 @@ function detailView(): HTMLElement {
     meta.append(
       metaRow("calendar", t("nextBirthday"), dateText(d.target), remainText(diffDays(today, d.target))),
     );
-    meta.append(metaRow("gift", t("birthDate"), lunar ? lunarMain : formatFormDate(baseDate)));
+    meta.append(metaRow("gift", t(yearless ? "typeBirthday" : "birthDate"), yearless ? entryDateLabel(e) : lunar ? lunarMain : formatFormDate(baseDate)));
   }
   infoCard.append(meta);
   content.append(infoCard);

@@ -38,6 +38,7 @@ export interface Entry {
   shape: IconShape;
   name: string;
   note: string;
+  /** 公历 YYYY-MM-DD；只记月日的生日按所选历法存 MM-DD，不补出生年。 */
   date: string;
   repeat: Repeat;
   timing: Timing;
@@ -46,7 +47,7 @@ export interface Entry {
   pinned: boolean;
   archived: boolean;
   badge: BadgeTone;
-  /** 生日 / 每年纪念日可选按农历重复：存农历月日与是否闰月，date 存起始公历日期（对应的农历年由它得出）。 */
+  /** 生日 / 每年纪念日按农历重复：有年份时由公历起始日得出农历年。 */
   lunar: LunarDate | null;
   /** 提醒档位：0 当天、1/3/7 提前天数；空数组为不提醒。 */
   remind: RemindOffset[];
@@ -65,7 +66,8 @@ function isEntry(v: unknown): v is Entry {
     typeof e.id === "string" &&
     typeof e.name === "string" &&
     typeof e.date === "string" &&
-    (e.type === "anniversary" || e.type === "countdown" || e.type === "birthday")
+    (e.type === "anniversary" || e.type === "countdown" || e.type === "birthday") &&
+    (!/^\d{2}-\d{2}$/.test(e.date) || isValidEntryDate(v as Entry))
   );
 }
 
@@ -105,11 +107,14 @@ function migrate(e: Entry): Entry {
       : e.type === "anniversary"
         ? e.repeat === "yearly" ? "yearly" : "none"
         : normalizeRepeat(e.repeat);
-  const date = isValidDate(e.date) ? e.date : dateStr(today);
+  const yearless = isYearlessBirthday(e);
+  const date = yearless || isValidDate(e.date) ? e.date : dateStr(today);
   // 农历只对每年重复的生日与纪念日有意义
-  const lunar = repeat === "yearly" && (e.type === "birthday" || e.type === "anniversary")
-    ? normalizeLunar(e.lunar, parseDate(date))
-    : null;
+  const lunar = yearless
+    ? (e.lunar ? { month: e.lunar.month, day: e.lunar.day, leap: e.lunar.leap } : null)
+    : repeat === "yearly" && (e.type === "birthday" || e.type === "anniversary")
+      ? normalizeLunar(e.lunar, parseDate(date))
+      : null;
   return {
     id: e.id,
     type: e.type,
@@ -165,8 +170,8 @@ function normalizeLunar(raw: unknown, base: Date): LunarDate | null {
   return { month, day: Math.min(day, maxDay), leap };
 }
 
-/** 存储格式版本：v5 增加备注 note 与归档 archived；v6 增加徽章配色 badge；v7 增加农历重复 lunar；v8 增加多档提醒 remind；v9 增加纪念日起始日计法 startDayOne。 */
-export const ENTRY_SCHEMA = 9;
+/** v5 备注与归档；v6 徽章配色；v7 农历；v8 多档提醒；v9 起始日计法；v10 生日可只记月日。 */
+export const ENTRY_SCHEMA = 10;
 
 /** 写出存储时的字段清单集中在这里，避免 saveEntry 与 migrate 各维护一份。 */
 function toStored(e: Entry) {
@@ -368,6 +373,19 @@ export function isValidDate(s: string): boolean {
   return t.getFullYear() === y && t.getMonth() === m - 1 && t.getDate() === d;
 }
 
+export function isYearlessBirthday(e: Pick<Entry, "type" | "date">): boolean {
+  return e.type === "birthday" && /^\d{2}-\d{2}$/.test(e.date);
+}
+
+/** 无年份时保留闰日、闰月和三十，按实际发生年份决定是否回退。 */
+export function isValidEntryDate(e: Pick<Entry, "type" | "date" | "lunar">): boolean {
+  if (!isYearlessBirthday(e)) return isValidDate(e.date);
+  const [month, day] = e.date.split("-").map(Number);
+  if (month < 1 || month > 12 || day < 1) return false;
+  if (e.lunar == null) return day <= lastDayOfMonth(2000, month - 1);
+  return day <= 30 && e.lunar.month === month && e.lunar.day === day && typeof e.lunar.leap === "boolean";
+}
+
 /** 本地"今天"零点。日期一律用本地年月日，绝不 toISOString()。 */
 export function todayStart(): Date {
   const n = new Date();
@@ -423,21 +441,22 @@ function lunarOccurrence(e: Entry, lunarYear: number): Date | null {
 
 /** 从 from 起 >= from 的下一次发生日；农历条目按农历月日换算到公历（不早于起始日）。 */
 export function nextOccurrenceFrom(e: Entry, from: Date): Date {
-  const base = parseDate(e.date);
+  const base = isYearlessBirthday(e) ? null : parseDate(e.date);
   const repeat = effectiveRepeat(e);
-  if (!isLunarEntry(e) || repeat !== "yearly") return occurrenceOnOrAfter(base, repeat, from);
-  if (base.getTime() > from.getTime()) return base;
-  const fromL = solarToLunar(from);
-  const baseL = solarToLunar(base);
-  if (!fromL || !baseL) return occurrenceOnOrAfter(base, repeat, from);
-  let y = Math.max(fromL.year, baseL.year);
-  for (let i = 0; i < 3; i++) {
-    const occ = lunarOccurrence(e, y);
-    if (occ && occ.getTime() >= base.getTime() && occ.getTime() >= from.getTime()) return occ;
-    y += 1;
+  if (isLunarEntry(e) && repeat === "yearly") {
+    if (base && base > from) return base;
+    const fromL = solarToLunar(from);
+    if (fromL) {
+      for (let y = fromL.year; y <= fromL.year + 1; y++) {
+        const occ = lunarOccurrence(e, y);
+        if (occ && diffDays(from, occ) >= 0) return occ;
+      }
+    }
   }
-  // 超出农历数据范围（2100 年后）时退回公历同月日，至少保证结果不早于 from
-  return occurrenceOnOrAfter(base, repeat, from);
+  // 超出农历数据范围时沿用公历同月日兜底。只记月日的生日没有起始年下限。
+  if (base) return occurrenceOnOrAfter(base, repeat, from);
+  const [month, day] = e.date.split("-").map(Number);
+  return yearlyOnOrAfter(month - 1, day, from);
 }
 
 /** 农历条目到 today 已满的整年数（周岁 / 周年）；起始日未到返回 null。 */
@@ -473,13 +492,14 @@ export function occurrenceOnOrAfter(base: Date, repeat: Repeat, from: Date): Dat
     }
     return t.getTime() < base.getTime() ? new Date(base) : t;
   }
-  let y = f.getFullYear();
-  let t = sameMonthDay(y, base.getMonth(), base.getDate());
-  if (t.getTime() < f.getTime()) {
-    y += 1;
-    t = sameMonthDay(y, base.getMonth(), base.getDate());
-  }
+  const t = yearlyOnOrAfter(base.getMonth(), base.getDate(), f);
   return t.getTime() < base.getTime() ? new Date(base) : t;
+}
+
+function yearlyOnOrAfter(monthIndex: number, day: number, from: Date): Date {
+  const year = from.getFullYear();
+  const date = sameMonthDay(year, monthIndex, day);
+  return diffDays(from, date) < 0 ? sameMonthDay(year + 1, monthIndex, day) : date;
 }
 
 /** 从 base 到 today 已满的整年数（同月同日按 2/29 -> 2/28 规则）。 */
@@ -499,10 +519,10 @@ export interface Display {
 
 /** 计算列表项的展示数据。sortValue：今天=0，即将到来按剩余天数升序，已过/累计排在最后。 */
 export function displayOf(e: Entry, today: Date): Display {
-  const base = parseDate(e.date);
   const repeat = effectiveRepeat(e);
 
   if (e.type === "anniversary") {
+    const base = parseDate(e.date);
     const accumulated = diffDays(base, today);
     if (accumulated < 0) {
       const remaining = -accumulated;
@@ -622,7 +642,7 @@ export function nextAnniversaryOf(e: Entry, today: Date): NextAnniversary | null
 
 /** 周岁年龄（生日用）。2/29 生日在非闰年按 2/28 计。 */
 export function ageOf(e: Entry, today: Date): number | null {
-  if (e.type !== "birthday") return null;
+  if (e.type !== "birthday" || isYearlessBirthday(e)) return null;
   const base = parseDate(e.date);
   if (base.getTime() > today.getTime()) return null;
   const age = isLunarEntry(e) ? lunarFullYears(e, today) : fullYears(base, today);

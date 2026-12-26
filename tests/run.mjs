@@ -43,5 +43,5 @@ const okModel = await runModelTests(model, i18n, lunar, entryDate, zodiac);
 const okReminders = await runReminderTests(model, reminders, i18n, lunar, prefs);
 const okCards = await runCardTests(model, cards, i18n);
 await runFormDialogTests(model, formDialog);
-await runAgentTests(model, require(join(dir, "agent.js")));
+await runAgentTests(model, require(join(dir, "agent.js")), reminders);
 process.exit(okModel && okReminders && okCards ? 0 : 1);

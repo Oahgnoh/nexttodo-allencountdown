@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-export default async function runAgentTests(model, agent) {
+export default async function runAgentTests(model, agent, reminders) {
   const manifest = JSON.parse(readFileSync(new URL("../plugin.json", import.meta.url), "utf8"));
   const previous = globalThis.nt;
   const handlers = new Map();
@@ -12,6 +12,7 @@ export default async function runAgentTests(model, agent) {
   let serial = 0;
   let beforeGet;
   let rejectName;
+  let rateLimitedName;
   const day = (n) => model.dateStr(model.addDays(model.todayStart(), n));
   const run = (action, args = {}) => handlers.get(action)(args);
   const add = (...entries) => run("add_entries", { entries, confirmCount: entries.length });
@@ -24,6 +25,7 @@ export default async function runAgentTests(model, agent) {
       keys: async () => [...store.keys()],
       get: async (key) => { beforeGet?.(key); return structuredClone(store.get(key)); },
       async set(key, value) {
+        if (rateLimitedName && value.name === rateLimitedName) throw Object.assign(new Error("limited"), { code: "too_fast" });
         if (rejectName && value.name === rejectName) throw Object.assign(new Error("denied"), { code: "forbidden" });
         writes.push(key);
         store.set(key, structuredClone(value));
@@ -58,6 +60,8 @@ export default async function runAgentTests(model, agent) {
     const schema = (id) => actions.find((a) => a.id === id).params;
     assert.deepEqual(schema("delete_entry").required, ["id", "confirmName", "confirmSolarDate"]);
     assert.equal(schema("add_entries").properties.entries.items.additionalProperties, false);
+    assert.equal(schema("add_entries").properties.entries.maxItems, 50);
+    assert.equal(schema("add_entries").properties.confirmCount.maximum, 50);
     assert.equal(schema("update_entry").properties.type, undefined);
     assert.equal((await run("list_entries")).total, 0);
     await assert.rejects(run("get_entry", { id: "missing" }), /list_entries/);
@@ -67,12 +71,15 @@ export default async function runAgentTests(model, agent) {
     const together = { type: "anniversary", name: "相识", date: day(-999), startDayOne: true, remind: [] };
     await assert.rejects(run("add_entries", { entries: [trip, birthday] }), /confirmCount/);
     await assert.rejects(run("add_entries", { entries: [trip], confirmCount: 2 }), /confirmCount/);
-    await assert.rejects(add(...Array(11).fill(trip)), /1–10/);
+    await assert.rejects(add(...Array(51).fill(trip)), /1–50/);
+    await assert.rejects(add(), /1–50/);
     for (const invalid of [
       { ...trip, name: "  " }, { ...trip, name: "😀".repeat(31) }, { ...trip, note: "n".repeat(201) },
       { ...trip, date: "2025-02-29" }, { ...trip, date: "2027-4-01" }, { ...trip, remind: [2] },
       { ...trip, calendar: "lunar", date: "2024-01-01" }, { ...trip, timing: "down" },
       { ...birthday, repeat: "monthly" }, { ...birthday, calendar: "lunar_leap" }, { ...birthday, date: "2024-08-31" },
+      { ...trip, date: "01-01" }, { ...together, date: "01-01" }, { ...birthday, date: "01-31" },
+      { ...birthday, calendar: "solar", date: "02-30" }, { ...birthday, date: "13-01" }, { ...birthday, date: "5-20" },
       { ...together, repeat: "weekly" }, { ...together, timing: "down" },
     ]) await assert.rejects(add(trip, invalid), /entries\[1\]/);
     assert.deepEqual(writes, [], "invalid batches must not partially write");
@@ -172,6 +179,57 @@ export default async function runAgentTests(model, agent) {
     const single = await run("add_entries", { entries: [trip] });
     assert.equal(single.reminders.enabled, false);
     assert.equal(scheduled.size, 0);
+
+    const noYear = { type: "birthday", name: "Alex", date: "08-15", remind: [7, 0] };
+    const lunar = { ...noYear, calendar: "lunar" };
+    const added = await add(noYear, lunar, { ...noYear, calendar: "lunar_leap" }, lunar);
+    assert.equal(added.created, 3, "yearless duplicate keys include the selected calendar");
+    const moon = added.results[1].entry;
+    assert.equal(moon.confirmSolarDate, "lunar:08-15");
+    assert.equal(added.results[3].entry.id, moon.id);
+    const detail = (await run("get_entry", { id: moon.id })).entry;
+    assert.deepEqual([detail.date, detail.calendar, detail.yearKnown, detail.age, detail.nextAge, detail.solarDate, detail.daysSinceStart],
+      ["08-15", "lunar", false, null, null, null, null]);
+    assert.equal(detail.nextDate, day(detail.daysUntil));
+    assert.equal((await run("list_entries", { query: "Alex" })).entries.length, 3);
+    assert.equal((await update(moon.id, { note: "edited" })).entry.date, "08-15");
+    assert.equal((await update(moon.id, { date: "1990-08-15", calendar: "lunar" })).entry.yearKnown, true);
+    assert.equal((await update(moon.id, { date: "08-15", calendar: "solar" })).entry.age, null);
+    const deleteMoon = (confirmSolarDate) => run("delete_entry", { id: moon.id, confirmName: moon.name, confirmSolarDate });
+    await assert.rejects(deleteMoon(moon.confirmSolarDate), /Not deleted/);
+    assert.deepEqual(await deleteMoon("solar:08-15"), { deleted: moon.id });
+    for (const description of Object.values(actions.find((a) => a.id === "add_entries").description)) {
+      const args = JSON.parse(description.slice(description.indexOf("{")));
+      assert.equal((await run("add_entries", args)).created, 2, "manifest examples must run verbatim");
+    }
+
+    store.set("pref/remindEnabled", true);
+    const many = Array.from({ length: 50 }, (_, i) => ({ ...noYear, date: day(2).slice(5), name: `Batch ${i}`, remind: [0] }));
+    const beforeBatch = writes.length;
+    await assert.rejects(add(...many.slice(0, 49), { ...noYear, date: "00-00" }), /entries\[49\]/);
+    assert.equal(writes.length, beforeBatch, "validate the last row before saving any of the 50");
+    const full = await add(...many);
+    assert.equal(full.created, 50);
+    assert.ok(Buffer.byteLength(JSON.stringify(full)) < 100 * 1024);
+    assert.equal(full.nextBatchAfterSeconds, 60);
+    assert.equal(full.reminders.syncPending, true);
+    assert.ok(writes.length - beforeBatch <= 60, "storage, notifications and cards share the budget");
+    assert.equal(scheduled.size, 9);
+    await reminders.syncReminders();
+    assert.equal(scheduled.size, 20);
+    assert.equal(reminders.remindersPending(), false);
+    assert.equal((await add(...many)).created, 0);
+    const resumeRows = ["A", "B", "C"].map((name) => ({ ...noYear, name: `Resume ${name}`, remind: [] }));
+    const restoreSleep = model.__setWriteSleep(async () => {});
+    rateLimitedName = "Resume B";
+    try {
+      await assert.rejects(add(...resumeRows), /1 created.*60 seconds.*row 2/);
+    } finally {
+      rateLimitedName = undefined;
+      restoreSleep();
+    }
+    assert.equal((await add(...resumeRows.slice(1))).created, 2);
+    assert.equal((await run("list_entries", { query: "Resume" })).total, 3);
     assert.ok(writes.every((key) => key.startsWith("entry/") || ["cards", "schedule", "cancel"].includes(key)));
     console.log("PASS: Agent manifest, queries, lunar dates, milestones, reminders/cards, conflict handling, guarded deletes and retryable imports");
   } finally {

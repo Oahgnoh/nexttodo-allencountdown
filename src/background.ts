@@ -1,7 +1,7 @@
 /** 插件后台：处理 Agent 动作、日期提醒、卡片和通知点击。 */
 
 import { registerAgentActions } from "./agent";
-import { TAP_KEY, entryIdFromNoticeId, syncReminders } from "./reminders";
+import { TAP_KEY, entryIdFromNoticeId, remindersPending, syncReminders } from "./reminders";
 import { syncCards } from "./cards";
 
 registerAgentActions();
@@ -29,7 +29,7 @@ let lastSync = 0;
 function maybeSync(force = false): void {
   const now = Date.now();
   const day = dayKey(now);
-  if (!force && day === lastDay && now - lastSync < RECONCILE_MS) return;
+  if (!force && !remindersPending() && day === lastDay && now - lastSync < RECONCILE_MS) return;
   lastDay = day;
   lastSync = now;
   void syncReminders();

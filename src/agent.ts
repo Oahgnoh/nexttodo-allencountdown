@@ -4,11 +4,14 @@ import { lang } from "./i18n";
 import { lunarToSolar, solarToLunar } from "./lunar";
 import {
   type Entry, type EntryType, REMIND_OFFSETS, addDays, ageOf, anniversaryYearsOf, dateStr, diffDays,
-  isValidDate, loadEntries, loadEntry, newEntry, nextAgeOf, nextOccurrenceFrom, normalizeRemind, pad,
+  isValidDate, isValidEntryDate, isYearlessBirthday, loadEntries, loadEntry, newEntry, nextAgeOf, nextOccurrenceFrom, normalizeRemind, pad,
   parseDate, removeEntry, saveEditedEntry, saveEntry, todayStart,
 } from "./model";
 import { loadPrefs, savedRemindEnabled, savedRemindTime, savedShape } from "./prefs";
-import { syncReminders } from "./reminders";
+import { remindersPending, syncReminders } from "./reminders";
+
+const BATCH_LIMIT = 50;
+const WRITES_PER_MINUTE = 60;
 
 type Fields = Partial<Pick<Entry, "name" | "note" | "date" | "repeat" | "timing" | "startDayOne" | "remind">> & {
   calendar?: "solar" | "lunar" | "lunar_leap";
@@ -37,24 +40,33 @@ function reminderSettings() {
   return { enabled: savedRemindEnabled(), time: savedRemindTime(), deviceSupportsNotifications: !!nt.context.can?.notify };
 }
 
-/** 输入和返回的 date 都使用 calendar 指定的历法；另给公历日期供比较、确认删除。 */
+function calendarOf(e: Entry) {
+  return e.lunar ? (e.lunar.leap ? "lunar_leap" : "lunar") : "solar";
+}
+
+/** 无出生年时不存在唯一公历起始日；用历法和月日共同去重、确认删除。 */
+function dateKey(e: Entry): string {
+  return isYearlessBirthday(e) ? `${calendarOf(e)}:${e.date}` : e.date;
+}
+
+/** 输入和返回的 date 都使用 calendar 指定的历法；nextDate 始终是实际发生的公历日。 */
 function describe(e: Entry, today: Date) {
-  const base = parseDate(e.date);
-  const lunar = e.lunar && solarToLunar(base);
+  const base = isYearlessBirthday(e) ? null : parseDate(e.date);
+  const lunar = base && e.lunar && solarToLunar(base);
   const next = nextOccurrenceFrom(e, today);
   const remaining = diffDays(today, next);
-  const elapsed = diffDays(base, today);
+  const elapsed = base ? diffDays(base, today) : null;
   return {
     id: e.id, name: e.name, type: e.type, archived: e.archived, pinned: e.pinned,
     date: lunar && e.lunar ? `${lunar.year}-${pad(e.lunar.month)}-${pad(e.lunar.day)}` : e.date,
-    calendar: e.lunar ? (e.lunar.leap ? "lunar_leap" : "lunar") : "solar",
-    solarDate: e.date, repeat: e.repeat, remind: e.remind,
+    calendar: calendarOf(e), solarDate: base ? e.date : null, confirmSolarDate: dateKey(e),
+    repeat: e.repeat, remind: e.remind,
     nextDate: remaining < 0 ? null : dateStr(next), daysUntil: remaining < 0 ? null : remaining,
-    daysSinceStart: elapsed < 0 ? null : elapsed,
-    ...(e.type === "birthday" ? { age: ageOf(e, today), nextAge: nextAgeOf(e, today) } : {}),
+    daysSinceStart: elapsed === null || elapsed < 0 ? null : elapsed,
+    ...(e.type === "birthday" ? { yearKnown: !!base, age: ageOf(e, today), nextAge: nextAgeOf(e, today) } : {}),
     ...(e.type === "anniversary" ? {
       timing: e.timing, startDayOne: e.startDayOne, years: anniversaryYearsOf(e, today),
-      countedDays: elapsed < 0 ? null : elapsed + (e.startDayOne && e.timing === "up" ? 1 : 0),
+      countedDays: elapsed === null || elapsed < 0 ? null : elapsed + (e.startDayOne && e.timing === "up" ? 1 : 0),
     } : {}),
   };
 }
@@ -122,7 +134,15 @@ function applyFields(base: Entry, fields: Fields): Entry {
   }
   if (fields.date !== undefined) {
     const day = fields.date;
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) fail("日期须为 YYYY-MM-DD。", "Use YYYY-MM-DD for date.");
+    if (isYearlessBirthday({ type: e.type, date: day })) {
+      const [month, date] = day.split("-").map(Number);
+      e.date = day;
+      e.lunar = !fields.calendar || fields.calendar === "solar" ? null : { month, day: date, leap: fields.calendar === "lunar_leap" };
+      if (!isValidEntryDate(e)) fail("生日月日无效，请按所选历法填写 MM-DD。", "Use a valid birthday MM-DD in the selected calendar.");
+      return e;
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) fail("日期须为 YYYY-MM-DD；只有生日可用 MM-DD，不要填占位年份。",
+      "Use YYYY-MM-DD, or MM-DD for birthdays only. Never invent a year.");
     const [year, month, date] = day.split("-").map(Number);
     if (!fields.calendar || fields.calendar === "solar") {
       if (!isValidDate(day) || year > 2100) fail("请输入 1900–2100 年有效公历日期。", "Use a valid solar date in 1900–2100.");
@@ -142,12 +162,14 @@ function applyFields(base: Entry, fields: Fields): Entry {
   return e;
 }
 
-async function refresh() {
-  await Promise.all([syncReminders(), syncCards()]);
+async function refresh(writes = 1) {
+  // 为合并后的卡片更新预留一次。其他页面也可能写入，宿主限流仍需单独处理。
+  await Promise.all([syncReminders(WRITES_PER_MINUTE - writes - 1), syncCards()]);
 }
 
 async function addEntries(rows: NewDay[], confirmCount?: number) {
-  if (rows.length < 1 || rows.length > 10) fail("每次请添加 1–10 项。", "Add 1–10 rows at a time.");
+  if (rows.length < 1 || rows.length > BATCH_LIMIT) fail(`每次添加 1–${BATCH_LIMIT} 项。超出请按原顺序分批，逐批传 confirmCount。`,
+    `Add 1–${BATCH_LIMIT} rows per call. Split larger lists in order and pass confirmCount per batch.`);
   if ((rows.length > 1 || confirmCount !== undefined) && confirmCount !== rows.length) {
     fail("未写入。请先让用户核对整批日子，再用 confirmCount 确认输入条数。",
       "Nothing written. Ask the user to review the batch, then set confirmCount to the input row count.");
@@ -167,7 +189,7 @@ async function addEntries(rows: NewDay[], confirmCount?: number) {
   let created = 0;
   try {
     for (const entry of pending) {
-      const duplicate = existing.find((e) => e.type === entry.type && e.name === entry.name && e.date === entry.date);
+      const duplicate = existing.find((e) => e.type === entry.type && e.name === entry.name && dateKey(e) === dateKey(entry));
       if (!duplicate) {
         await saveEntry(entry);
         existing.push(entry);
@@ -175,13 +197,21 @@ async function addEntries(rows: NewDay[], confirmCount?: number) {
       }
       results.push({ status: duplicate ? "skipped" : "created", entry: describe(duplicate ?? entry, today) });
     }
-  } catch {
+  } catch (error) {
+    if ((error as { code?: string })?.code === "too_fast") {
+      fail(`已限流，已新增 ${created} 项。等 60 秒后从本批第 ${results.length + 1} 项续传，confirmCount 改为剩余条数。`,
+        `Rate limited; ${created} created. Wait 60 seconds, resume at row ${results.length + 1} (1-based) and set confirmCount to the remaining count.`);
+    }
     fail(`第 ${results.length + 1} 项写入失败，已新增 ${created} 项。请先查询再重试，重复项将跳过。`,
       `Write failed at row ${results.length + 1}; ${created} created. Check the list before retrying; duplicates are skipped.`);
   } finally {
-    if (created) await refresh();
+    if (created) await refresh(created);
   }
-  return { today: dateStr(today), created, results, reminders: reminderSettings() };
+  return {
+    today: dateStr(today), created, results,
+    reminders: { ...reminderSettings(), syncPending: remindersPending() },
+    ...(rows.length === BATCH_LIMIT && created > 0 ? { nextBatchAfterSeconds: 60 } : {}),
+  };
 }
 
 async function updateEntry(id: string, fields: Fields) {
@@ -197,8 +227,9 @@ async function updateEntry(id: string, fields: Fields) {
 
 async function deleteEntry(id: string, name: string, date: string) {
   const entry = await requireEntry(id);
-  if (entry.name !== name || entry.date !== date) {
-    fail("未删除。请用 get_entry 核对名称和公历起始日后重新确认。", "Not deleted. Check name and solarDate with get_entry and confirm again.");
+  if (entry.name !== name || dateKey(entry) !== date) {
+    fail("未删除。请用 get_entry 核对名称和日期，重新确认后照抄 confirmSolarDate。",
+      "Not deleted. Check name and date with get_entry, confirm again and copy confirmSolarDate exactly.");
   }
   await removeEntry(id);
   await refresh();

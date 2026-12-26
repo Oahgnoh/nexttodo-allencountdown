@@ -13,15 +13,15 @@ Main features:
 
 ## How to use
 
-1. Tap New to pick a type, enter a name and date, then save.
+1. Tap New to pick a type, enter a name and date, then save. If the birth year is unknown, turn on **Month and day only** in the birthday date picker. Solar and lunar birthdays still count down and repeat with reminders, without showing age. To add a year later, edit the date and turn the switch off.
 2. Tap a card for details; long-press or right-click to pin, edit, archive or delete. Undo within 6 seconds.
 3. Use Settings for the panel, card, reminders, badges, backup and archives.
 
 **Manage dates with an agent**: connect an assistant in NextTodo's agent settings. Keep NextTodo open and unlocked on a device with the plugin enabled. Try “Which birthdays are coming up in the next 30 days?”, “When is day 1,000 of our relationship?” or “Add a countdown for my trip on May 1, 2027 and remind me a week before and on the day.” These are plugin entries, not regular tasks.
 
-Read-only agents can search and view details, including notes and archives. Read-write agents can also add entries, edit active ones, set their reminders and permanently delete entries. Include the year and leap-month status for lunar dates. Reminders follow the global switch and time in Settings.
+Read-only agents can search and view details, including notes and archives. Read-write agents can also add entries, edit active ones, set their reminders and permanently delete entries. Try “Add Sam’s birthday on May 20 and Mom’s on lunar month 8, day 15. No birth years. Remind me a week before and on the day.” Specify leap months. Reminders follow the global switch and time in Settings.
 
-Add 1–10 entries per call. Confirm the row count for batches. Matches by type, name and Gregorian start date are skipped. If a write fails, earlier saves are kept. Deletion requires the ID, exact name and Gregorian start date. **There is no undo for agent deletions.** The agent asks in chat; the plugin checks these values without a separate dialog.
+Add 1–50 entries per call. Confirm the full list and count once; the agent splits longer lists into batches. Matches by type, name and Gregorian start date are skipped. Yearless birthdays match by name, calendar (including leap month), month and day. On rate limits, earlier saves are kept, the agent can resume and pending reminders sync in stages. Deletion requires the ID, exact name and date. **There is no undo for agent deletions.** The agent asks in chat; the plugin checks these values without a separate dialog.
 
 ## Settings
 

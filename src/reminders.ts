@@ -126,11 +126,11 @@ export function planReminders(entries: Entry[], opts: PlanOptions): PlannedNotic
     const offsets = normalizeRemind(entry.remind);
     if (!offsets.length) continue;
     const repeat = effectiveRepeat(entry);
-    const base = parseDate(entry.date);
     for (const offset of offsets) {
       let occurrence: Date | null = null;
       let at: number;
       if (repeat === "none") {
+        const base = parseDate(entry.date);
         const reminderDay = addDays(base, -offset);
         at = atTime(reminderDay, h, m);
         if (at <= now || at > limit) continue;
@@ -222,6 +222,7 @@ async function cancelOne(id: string): Promise<void> {
   try {
     await nt.notify.cancel(id);
   } catch (err) {
+    if ((err as { code?: string })?.code === "too_fast") throw err;
     console.warn("[countdown] 取消通知失败", id, err);
   }
 }
@@ -238,28 +239,31 @@ async function scheduleOne(n: PlannedNotice): Promise<void> {
     if (n.actions?.length) payload.actions = n.actions;
     await nt.notify.schedule(payload);
   } catch (err) {
+    if ((err as { code?: string })?.code === "too_fast") throw err;
     console.warn("[countdown] 排程通知失败", n.id, err);
   }
 }
 
+// 通知、卡片和条目共享写入额度。批量导入只使用剩余额度，后台下一轮按实际差量补齐。
+let remainingWrites = Infinity;
+let pending = false;
+export function remindersPending(): boolean { return pending; }
+
 async function syncOnce(): Promise<void> {
   await loadPrefs();
-  if (!savedRemindEnabled()) {
-    const existing = await notifyList();
-    for (const n of existing) {
-      if (isReminderNotice(n.id)) await cancelOne(n.id);
-    }
-    return;
-  }
-  const entries = await loadEntries();
-  const now = Date.now();
+  const entries = savedRemindEnabled() ? await loadEntries() : [];
   const withActions = Boolean(nt.context.can?.notifyActions && !nt.context.can?.notifyWindow);
-  const desired = planReminders(entries, { now, time: savedRemindTime(), actions: withActions });
+  const desired = planReminders(entries, { now: Date.now(), time: savedRemindTime(), actions: withActions });
   const existing = await notifyList();
   const { cancel, schedule } = diffNotices(existing, desired);
-  // 先取消再补排：改时间 / 换文案时保持已排数量不越过宿主 20 条上限。
-  for (const id of cancel) await cancelOne(id);
-  for (const n of schedule) await scheduleOne(n);
+  pending = cancel.length + schedule.length > remainingWrites;
+  // 额度不足时给近期通知留出排程次数，避免只取消不补排。先腾空位，不能超过 20 条。
+  const slots = Math.max(0, REMIND_MAX - existing.length);
+  const take = Math.min(schedule.length, remainingWrites, Math.floor((remainingWrites + slots) / 2));
+  const remove = Math.min(cancel.length, remainingWrites - take);
+  remainingWrites -= remove + take;
+  for (const id of cancel.slice(0, remove)) await cancelOne(id);
+  for (const n of schedule.slice(0, take)) await scheduleOne(n);
 }
 
 let busy = false;
@@ -270,8 +274,9 @@ let waiters: Array<() => void> = [];
  * 同步本插件的设备通知：读取最新偏好与条目，计算 30 天内的排程并与宿主列表做差量更新。
  * 同一页面内并发调用会合并成「当前一轮 + 最多一轮补刷」，不重复写通知。
  */
-export function syncReminders(): Promise<void> {
+export function syncReminders(maxWrites = Infinity): Promise<void> {
   if (!nt.context?.can?.notify) return Promise.resolve();
+  remainingWrites = busy ? Math.min(remainingWrites, maxWrites) : maxWrites;
   return new Promise<void>((resolve) => {
     waiters.push(resolve);
     if (busy) {
@@ -286,6 +291,7 @@ export function syncReminders(): Promise<void> {
           await syncOnce();
         } while (rerun);
       } catch (err) {
+        pending = true;
         console.warn("[countdown] 同步日期提醒失败", err);
       } finally {
         busy = false;

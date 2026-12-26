@@ -91,6 +91,23 @@ export default async function runModelTests(m, i18n, lunar, entryDate, zodiac) {
   eq(occurrenceOnOrAfter(parseDate("2000-02-29"), "yearly", T(2023, 1, 1)).toDateString(), T(2023, 2, 28).toDateString(), "2/29 非闰年落到2/28");
   eq(ageOf(mk("birthday", "2000-02-29"), T(2025, 2, 28)), 25, "2/29 生日在非闰年2/28计满25");
   eq(ageOf(mk("birthday", "2000-02-29"), T(2025, 2, 27)), 24, "2/29 生日在2/27仍24");
+  const leapDay = m.normalizeEntry(mk("birthday", "02-29"));
+  eq([leapDay.date, leapDay.repeat, ageOf(leapDay, T(2025, 2, 28)), m.nextAgeOf(leapDay, T(2025, 3, 1))],
+    ["02-29", "yearly", null, null], "无年份生日保留月日，不推算年龄");
+  eq(displayOf(leapDay, T(2025, 2, 28)).captionKey, "today", "无年份闰日平年落二月末");
+  eq(m.dateStr(m.nextOccurrenceFrom(leapDay, T(2027, 3, 1))), "2028-02-29", "无年份闰日跨年恢复 29 日");
+  eq(m.normalizeEntry(mk("birthday", "02-30")), null, "非法公历月日不导入为今天");
+  eq(m.normalizeEntry(mk("countdown", "02-20")), null, "倒数日必须有年份");
+  const lunarLeap = m.normalizeEntry({ ...mk("birthday", "06-01"), lunar: { month: 6, day: 1, leap: true } });
+  for (const year of [2025, 2026]) {
+    const expected = lunar.lunarToSolar(year, 6, 1, year === 2025);
+    eq(m.dateStr(m.nextOccurrenceFrom(lunarLeap, T(year, 3, 1))), m.dateStr(expected), "无年份闰月按发生年选择闰月或平月");
+  }
+  const lunarLast = m.normalizeEntry({ ...mk("birthday", "02-30"), lunar: { month: 2, day: 30, leap: false } });
+  for (const year of [2025, 2026, 2027]) {
+    const expected = lunar.lunarToSolar(year, 2, lunar.lunarDaysOf(year, 2, false), false);
+    eq(m.dateStr(m.nextOccurrenceFrom(lunarLast, T(year, 2, 20))), m.dateStr(expected), "农历三十按当年大小月回退");
+  }
 
   // 7 重复规则
   const weekly = occurrenceOnOrAfter(parseDate("2024-01-01"), "weekly", T(2024, 1, 10));
@@ -504,6 +521,8 @@ export default async function runModelTests(m, i18n, lunar, entryDate, zodiac) {
         lunar: { month: 2, day: 16, leap: false },
       };
       eq(entryDate.entryDateLabel(lunarBirth), "农历 1995年二月十六", "置顶卡片农历日期带年份");
+      eq(entryDate.entryDateLabel(lunarLeap), "农历 闰六月初一", "农历只显示闰月和日期");
+      eq(entryDate.entryDateLabel(leapDay), "2月29日", "公历不显示占位年");
       eq(entryDate.entryDateLabel({ ...m.newEntry("countdown", 1), date: "2027-01-01" }), "2027年1月1日", "公历条目日期展示");
     }
     eq(i18n.t("lunarYearOption", { y: 2026 }), "2026年", "农历年份滚轮不带干支");

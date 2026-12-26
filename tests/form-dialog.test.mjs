@@ -106,6 +106,13 @@ export default async function runFormDialogTests({ newEntry }, { checkpointFormD
     });
     assert.deepEqual((await runFormDialog("Edit", created, false)).discarded, edit);
     assert.equal(writes, 2, "deleted entry must not be recreated");
+    const birthday = newEntry("birthday", 1);
+    const monthDay = { ...birthday, name: "Moon", date: "08-15", lunar: { month: 8, day: 15, leap: false } };
+    next.push(() => ({ kind: "submit", draft: monthDay }));
+    assert.deepEqual((await runFormDialog("Birthday", birthday, true)).saved, monthDay);
+    assert.equal(storage.get(`entry/${birthday.id}`).date, "08-15");
+    next.push(() => ({ kind: "submit", draft: { ...monthDay, date: "2024-09-17" } }));
+    assert.equal((await runFormDialog("Edit", monthDay, false)).saved.date, "2024-09-17");
     assert.equal(next.length, 0);
     assert.equal(checkpoints.size, 0);
     console.log("OK: host form draft recovery, deduplication, retry, conflict and deletion");

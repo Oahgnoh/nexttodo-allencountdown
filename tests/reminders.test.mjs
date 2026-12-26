@@ -38,6 +38,12 @@ export default async function runReminderTests(m, r, i18n, lunar, prefs) {
     const T = (y, mo, d, h = 0, mi = 0) => D(y, mo, d, h, mi).getTime();
     const titles = (list) => list.map((n) => [n.offset, n.title, n.body, n.occurrence]);
 
+    const yearless = r.planReminders([mk({ date: "01-02", remind: [7, 0] })], { now: T(2026, 12, 24), time: "09:00" });
+    eq(yearless.map((n) => n.at), [T(2026, 12, 26, 9), T(2027, 1, 2, 9)], "无年份生日跨年提前提醒");
+    const moon = mk({ date: "08-15", lunar: { month: 8, day: 15, leap: false }, remind: [1, 0] });
+    eq(r.planReminders([moon], { now: T(2024, 9, 1), time: "09:00" }).map((n) => n.at),
+      [T(2024, 9, 16, 9), T(2024, 9, 17, 9)], "无年份农历生日按发生年换算公历后提醒");
+
     // 1) 多档提醒：按提醒时间排序，文案与 id 正确
     {
       const now = T(2026, 6, 1, 8, 0);
