@@ -12,6 +12,7 @@ import {
   cardDisplayOf,
   dateStr,
   defaultIcon,
+  entryEditKey,
   isValidDate,
   newEntry,
   normalizeBadge,
@@ -19,6 +20,7 @@ import {
   normalizeRemind,
   normalizeShape,
   parseDate,
+  saveEditedEntry,
   saveEntry,
   todayStart,
 } from "./model";
@@ -108,17 +110,13 @@ function onEnter(node: HTMLElement, fn: () => void) {
  * 宿主的顶部标题栏在 iframe 之外、插件无法覆盖，所以这里不再画整窗遮罩，
  * 只让面板带自身投影浮起，避免出现「只有下半截变暗」的断层。
  */
-/** 表单可编辑字段的快照：用于判断用户是否改过内容，避免误关时静默丢失。 */
-function fieldKey(e: Entry): string {
-  return JSON.stringify([e.name, e.note, e.date, e.lunar, e.type, e.repeat, e.timing, e.startDayOne, e.icon, e.color, e.shape, e.badge, e.remind]);
-}
-
 export function showForm(opts: FormSheetOptions): FormSheet {
-  const isNew = !opts.entry;
+  const base = opts.entry;
+  const isNew = !base;
   const draft: Entry = opts.initialDraft
     ? { ...opts.initialDraft }
-    : opts.entry
-      ? { ...opts.entry }
+    : base
+      ? { ...base }
       : newEntry(opts.presetType ?? "anniversary", opts.nextOrder());
   draft.icon = normalizeIcon(draft.icon || "", defaultIcon(draft.type));
   draft.color = normalizeColor(draft.color, draft.type);
@@ -130,6 +128,7 @@ export function showForm(opts: FormSheetOptions): FormSheet {
 
   let busy = false;
   let closed = false;
+  let choosing = false;
 
   const overlay = el("div", "overlay form-overlay");
   const sheet = el("section", "sheet form-sheet");
@@ -164,6 +163,7 @@ export function showForm(opts: FormSheetOptions): FormSheet {
   errDate.hidden = true;
   const errSubmit = el("div", "form-error");
   errSubmit.setAttribute("role", "alert");
+  errSubmit.tabIndex = -1;
   errSubmit.hidden = true;
 
   const setError = (node: HTMLElement, message: string) => {
@@ -360,7 +360,7 @@ export function showForm(opts: FormSheetOptions): FormSheet {
     if (iconSheet.classList.contains("open")) closeIconSheet();
   });
   const onEscape = (ev: KeyboardEvent) => {
-    if (ev.key !== "Escape") return;
+    if (ev.key !== "Escape" || busy) return;
     if (iconSheet.classList.contains("open")) {
       ev.preventDefault();
       ev.stopPropagation();
@@ -771,17 +771,16 @@ export function showForm(opts: FormSheetOptions): FormSheet {
     const repeatValue = repeatField.val;
     repeatRow.setAttribute("aria-haspopup", "menu");
 
-    let repeatBusy = false;
     repeatRow.addEventListener("click", async () => {
-      if (repeatBusy) return;
+      if (choosing || busy) return;
       if (iconSheet.classList.contains("open")) closeIconSheet();
-      repeatBusy = true;
+      choosing = true;
       try {
         const picked = await nt.ui.choose(
           repeats.map((r) => ({ value: r, label: repeatDisplay(r) })),
           { at: repeatRow, value: draft.repeat },
         );
-        if (picked) {
+        if (picked && !closed) {
           draft.repeat = picked as Repeat;
           // 不重复的纪念日不再适用农历：清除农历并按公历展示，避免界面显示农历却按公历计算
           if (draft.repeat !== "yearly" && draft.lunar) {
@@ -796,7 +795,7 @@ export function showForm(opts: FormSheetOptions): FormSheet {
       } catch {
         // 取消或不可用：保持原值
       } finally {
-        repeatBusy = false;
+        choosing = false;
       }
     });
     fields.append(repeatRow);
@@ -815,17 +814,16 @@ export function showForm(opts: FormSheetOptions): FormSheet {
     timingRow = timingField.row;
     timingValue = timingField.val;
     timingRow.setAttribute("aria-haspopup", "menu");
-    let timingBusy = false;
     timingRow.addEventListener("click", async () => {
-      if (timingBusy) return;
+      if (choosing || busy) return;
       if (iconSheet.classList.contains("open")) closeIconSheet();
-      timingBusy = true;
+      choosing = true;
       try {
         const picked = await nt.ui.choose(
           timings.map((tm) => ({ value: tm, label: t(`timing${cap(tm)}`) })),
           { at: timingRow!, value: draft.timing },
         );
-        if (picked) {
+        if (picked && !closed) {
           draft.timing = picked as Timing;
           if (timingValue) timingValue.textContent = t(`timing${cap(picked)}`);
           syncStartRow();
@@ -834,7 +832,7 @@ export function showForm(opts: FormSheetOptions): FormSheet {
       } catch {
         // 取消或不可用：保持原值
       } finally {
-        timingBusy = false;
+        choosing = false;
       }
     });
     fields.append(timingRow);
@@ -981,8 +979,8 @@ export function showForm(opts: FormSheetOptions): FormSheet {
     syncNoteHeight();
   };
   window.addEventListener("resize", onResize);
-  // 所有初始控件与归一化完成后再取快照，保证「未改动」判断准确
-  const initialKey = fieldKey(draft);
+  // 恢复被取消的编辑时，仍与第一次打开时的记录比较，不能把恢复的草稿当成已保存内容。
+  const initialKey = entryEditKey(base ?? draft);
 
   // 新建时不自动聚焦名称输入框，避免移动端一打开表单就弹出输入法
 
@@ -1003,12 +1001,12 @@ export function showForm(opts: FormSheetOptions): FormSheet {
     pickerOverlay.remove();
     document.body.classList.remove("form-open");
     // 取消时若有未保存改动，把草稿交回主页显示「恢复」撤销条，避免误触遮罩 / × 丢内容
-    const out = result ?? (fieldKey(draft) !== initialKey ? { discarded: { ...draft } } : null);
+    const out = result ?? (entryEditKey(draft) !== initialKey ? { discarded: { ...draft } } : null);
     opts.onClose(out);
   }
 
   async function commit() {
-    if (busy || closed) return;
+    if (busy || closed || choosing || pickerOpen()) return;
     clearErrors();
     const name = draft.name.trim();
     if (!name) {
@@ -1021,26 +1019,46 @@ export function showForm(opts: FormSheetOptions): FormSheet {
       setError(errDate, t("dateRequired"));
       return;
     }
+    const submitted = {
+      ...draft,
+      name: base && draft.name === base.name ? base.name : name,
+      note: base && draft.note === base.note ? base.note : draft.note.trim(),
+    };
+    const focusBefore = document.activeElement;
     busy = true;
-    draft.note = draft.note.trim();
+    sheet.focus({ preventScroll: true });
+    body.inert = true;
+    closeBtn.disabled = true;
     saveButton.setAttribute("disabled", "");
     saveButton.setAttribute("aria-busy", "true");
+    let failure = "";
     try {
-      draft.name = name;
-      if (draft.type === "birthday") draft.repeat = "yearly";
-      if (draft.type === "anniversary" && draft.repeat !== "yearly") {
-        draft.repeat = "none";
-        draft.timing = "up";
-        draft.lunar = null;
+      if (base) {
+        const result = await saveEditedEntry(base, submitted, (fields) => nt.ui.confirm(t("saveConflict", {
+          fields: fields.map((field) => t(field === "schedule" ? "saveScheduleField" : field)).join(", "),
+        })));
+        if (result.status === "missing") failure = t("saveMissing");
+        if (result.status === "saved") finish({ saved: result.entry });
+      } else {
+        await saveEntry(submitted);
+        finish({ saved: submitted });
       }
-      await saveEntry(draft);
-      finish({ saved: draft });
     } catch {
-      setError(errSubmit, t("saveFailed"));
+      failure = t("saveFailed");
     } finally {
       busy = false;
+      body.inert = false;
+      closeBtn.disabled = false;
       saveButton.removeAttribute("disabled");
       saveButton.removeAttribute("aria-busy");
+      if (!closed) {
+        if (failure) {
+          setError(errSubmit, failure);
+          errSubmit.focus();
+        } else if (focusBefore instanceof HTMLElement) {
+          focusBefore.focus({ preventScroll: true });
+        }
+      }
     }
   }
 

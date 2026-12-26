@@ -57,7 +57,7 @@ let undoEntries: Entry[] = [];
 let undoTimer = 0;
 const UNDO_MS = 6000;
 
-let actionError = "";
+let actionError: "unarchiveFailed" | "deleteFailed" | null = null;
 let loadFailed = false;
 
 /** 当前页面的选择状态刷新函数，操作中禁用按钮时复用。 */
@@ -69,6 +69,29 @@ let refreshCardStatus: (() => Promise<void>) | null = null;
 
 function runSelectionSync() {
   if (selectionSync) selectionSync();
+}
+
+function setBusy(value: boolean) {
+  busy = value;
+  runSelectionSync();
+}
+
+function renderErrors() {
+  const update = (selector: string, message: string) => {
+    const node = app.querySelector<HTMLElement>(selector);
+    if (!node) return;
+    node.hidden = !message;
+    if (node.textContent !== message) node.textContent = message;
+  };
+  update(".settings-load-error", loadFailed ? t("loadFailed") : "");
+  update(".settings-action-error", actionError ? t(actionError) : "");
+}
+
+function setActionError(error: typeof actionError) {
+  actionError = error;
+  renderErrors();
+  // 长列表底部的内联提示可能不在当前视口，操作失败时立即给出宿主提示。
+  if (error) toast(t(error));
 }
 
 /** 宿主提示 / 确认：优先用 nt.ui，缺失时降级。 */
@@ -152,57 +175,61 @@ async function undoDelete() {
   clearUndoTimer();
   undoEntries = [];
   renderUndo();
-  busy = true;
-  actionError = "";
-  runSelectionSync();
-  // 并行写回，条目多时不必逐条等待
-  const results = await Promise.allSettled(restore.map((e) => saveEntry(e)));
-  for (const r of results) {
-    if (r.status === "rejected") {
-      console.warn("[countdown] 撤销失败", r.reason);
-      actionError = t("unarchiveFailed");
+  setBusy(true);
+  setActionError(null);
+  try {
+    // 并行写回，条目多时不必逐条等待
+    const results = await Promise.allSettled(restore.map((e) => saveEntry(e)));
+    const failed = results.filter((r) => r.status === "rejected");
+    if (failed.length) {
+      for (const r of failed) console.warn("[countdown] 撤销失败", r.reason);
+      setActionError("unarchiveFailed");
     }
+  } finally {
+    setBusy(false);
   }
-  busy = false;
   await reload();
 }
 
 async function unarchive(entry: Entry) {
   if (busy) return;
-  busy = true;
-  actionError = "";
+  setBusy(true);
+  setActionError(null);
   try {
     await saveEntry({ ...entry, archived: false });
   } catch (err) {
     console.warn("[countdown] 取消归档失败", err);
-    actionError = t("unarchiveFailed");
+    setActionError("unarchiveFailed");
+  } finally {
+    setBusy(false);
   }
-  busy = false;
   await reload();
 }
 
 async function deleteSelected() {
   if (busy || selected.size === 0) return;
-  const ok = await confirmDialog(t("batchDeleteConfirm", { n: selected.size }));
-  if (!ok) return;
-  busy = true;
-  actionError = "";
-  runSelectionSync();
   const targets = entries.filter((e) => selected.has(e.id));
-  // 并行删除，批量操作不必逐条等待；单条失败不中断其余项，结束后提示并保留未删掉的条目
-  const results = await Promise.allSettled(targets.map((e) => removeEntry(e.id)));
-  const removed: Entry[] = [];
-  targets.forEach((e, i) => {
-    if (results[i].status === "fulfilled") {
-      removed.push({ ...e });
-      selected.delete(e.id);
-    } else {
-      console.warn("[countdown] 批量删除失败", (results[i] as PromiseRejectedResult).reason);
-    }
-  });
-  busy = false;
-  if (removed.length < targets.length) actionError = t("deleteFailed");
-  if (removed.length) showUndo(removed);
+  setBusy(true);
+  try {
+    if (!await confirmDialog(t("batchDeleteConfirm", { n: targets.length }))) return;
+    setActionError(null);
+    // 并行删除，批量操作不必逐条等待；单条失败不中断其余项，结束后提示并保留未删掉的条目
+    const results = await Promise.allSettled(targets.map((e) => removeEntry(e.id)));
+    const removed: Entry[] = [];
+    targets.forEach((e, i) => {
+      const result = results[i];
+      if (result.status === "fulfilled") {
+        removed.push({ ...e });
+        selected.delete(e.id);
+      } else {
+        console.warn("[countdown] 批量删除失败", result.reason);
+      }
+    });
+    if (removed.length < targets.length) setActionError("deleteFailed");
+    if (removed.length) showUndo(removed);
+  } finally {
+    setBusy(false);
+  }
   await reload();
 }
 
@@ -492,7 +519,7 @@ function downloadFallback(blob: Blob, name: string) {
 
 async function exportBackup() {
   if (busy) return;
-  busy = true;
+  setBusy(true);
   try {
     const all = await loadEntries();
     const payload = {
@@ -510,13 +537,13 @@ async function exportBackup() {
     console.warn("[countdown] 导出备份失败", err);
     toast(t("exportFailed", { reason: reasonOf(err) }));
   } finally {
-    busy = false;
+    setBusy(false);
   }
 }
 
 async function importBackup() {
   if (busy) return;
-  busy = true;
+  setBusy(true);
   try {
     const files =
       typeof nt.files?.open === "function"
@@ -555,7 +582,7 @@ async function importBackup() {
     console.warn("[countdown] 导入备份失败", err);
     toast(t("importFailed", { reason: reasonOf(err) }));
   } finally {
-    busy = false;
+    setBusy(false);
   }
 }
 
@@ -698,8 +725,12 @@ function batchSection(): HTMLElement {
   });
 
   function syncSelection() {
-    for (const [id, box] of boxes) box.checked = selected.has(id);
+    for (const [id, box] of boxes) {
+      box.checked = selected.has(id);
+      box.disabled = busy;
+    }
     selectedText.textContent = t("selectedCount", { n: selected.size });
+    selectAllBtn.disabled = busy;
     selectAllBtn.textContent = allSelected() ? t("clearAll") : t("selectAll");
     bar.hidden = selected.size === 0;
     barText.textContent = t("selectedCount", { n: selected.size });
@@ -707,7 +738,6 @@ function batchSection(): HTMLElement {
     delBtn.textContent = t("deleteSelected", { n: selected.size });
   }
   selectionSync = syncSelection;
-  syncSelection();
 
   return section;
 }
@@ -726,10 +756,10 @@ function draw() {
   page.append(archiveSection());
   page.append(batchSection());
 
-  const message = loadFailed ? t("loadFailed") : actionError;
-  if (message) {
-    const err = el("p", "settings-error", message);
+  for (const kind of ["load", "action"]) {
+    const err = el("p", `settings-error settings-${kind}-error`);
     err.setAttribute("role", "alert");
+    err.hidden = true;
     page.append(err);
   }
 
@@ -737,29 +767,31 @@ function draw() {
   app.replaceChildren(page);
   // 数据刷新重绘后保持原来的滚动位置（条目变少时浏览器会自动夹紧）
   if (scrollY > 0) window.scrollTo(0, scrollY);
+  renderErrors();
   renderUndo();
   runSelectionSync();
 }
 
 async function reload(): Promise<boolean> {
-  const wasFailed = loadFailed;
   try {
     entries = await loadEntries();
     loadFailed = false;
   } catch (err) {
     console.warn("[countdown] 设置页读取数据失败，稍后重试", err);
     loadFailed = true;
-    entriesSignature = null;
-    draw();
+    if (!app.firstElementChild) draw();
+    else renderErrors();
     return false;
   }
   // 数据变化后清掉已经不存在的选择
   const ids = new Set(entries.map((e) => e.id));
   for (const id of [...selected]) if (!ids.has(id)) selected.delete(id);
   const sig = `${dateStr(todayStart())}|${JSON.stringify(entries)}`;
-  if (wasFailed || sig !== entriesSignature) {
+  if (sig !== entriesSignature) {
     entriesSignature = sig;
     draw();
+  } else {
+    renderErrors();
   }
   // 条目变化（删除 / 归档 / 导入）后重排提醒，并刷新区块里的排程状态
   void syncReminders().then(() => {

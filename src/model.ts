@@ -208,6 +208,11 @@ function isTransientWriteError(err: unknown): boolean {
   return code === "conflict" || code === "too_fast" || code === "failed";
 }
 
+async function waitToRetryWrite(err: unknown, attempt: number): Promise<void> {
+  if (attempt >= WRITE_RETRIES - 1 || !isTransientWriteError(err)) throw err;
+  await writeSleep(WRITE_BACKOFF_MS * (attempt + 1));
+}
+
 export async function saveEntry(e: Entry): Promise<void> {
   const key = PREFIX + e.id;
   const value = toStored(e);
@@ -216,8 +221,68 @@ export async function saveEntry(e: Entry): Promise<void> {
       await nt.storage.set(key, value);
       return;
     } catch (err) {
-      if (attempt >= WRITE_RETRIES - 1 || !isTransientWriteError(err)) throw err;
-      await writeSleep(WRITE_BACKOFF_MS * (attempt + 1));
+      await waitToRetryWrite(err, attempt);
+    }
+  }
+}
+
+// 历法、起始日期和重复/计时规则必须一起合并，避免组合出两边都没有选过的日程。
+const EDIT_FIELDS = {
+  name: ["name"], note: ["note"], schedule: ["type", "date", "lunar", "repeat", "timing", "startDayOne"],
+  icon: ["icon"], color: ["color"], shape: ["shape"], badge: ["badge"], remind: ["remind"],
+} as const satisfies Record<string, readonly (keyof Entry)[]>;
+
+type EditField = keyof typeof EDIT_FIELDS;
+const editFields = Object.keys(EDIT_FIELDS) as EditField[];
+
+export function entryEditKey(entry: Entry): string {
+  return JSON.stringify(editFields.flatMap((field) => EDIT_FIELDS[field].map((key) => entry[key])));
+}
+
+function fieldChanged(a: Entry, b: Entry, field: EditField): boolean {
+  return EDIT_FIELDS[field].some((key) => JSON.stringify(a[key]) !== JSON.stringify(b[key]));
+}
+
+function copyFields<K extends keyof Entry>(target: Entry, source: Entry, fields: readonly K[]) {
+  for (const key of fields) target[key] = source[key];
+}
+
+type EditResult = { status: "saved"; entry: Entry } | { status: "missing" } | { status: "cancelled" };
+
+/** 每次写入前重读本机已同步的数据。宿主没有原子条件写入，读写之间仍可能有并发变化。 */
+export async function saveEditedEntry(
+  base: Entry,
+  draft: Entry,
+  confirmConflicts: (fields: readonly EditField[]) => Promise<boolean>,
+): Promise<EditResult> {
+  const key = PREFIX + base.id;
+  const changed = editFields.filter((field) => fieldChanged(base, draft, field));
+  let approved: Entry | undefined;
+  let attempt = 0;
+  for (;;) {
+    const raw = await nt.storage.get(key);
+    if (raw === undefined) return { status: "missing" };
+    const latest = normalizeEntry(raw);
+    if (!latest || latest.id !== base.id) throw new Error("Invalid stored entry");
+
+    const pending = changed.filter((field) => fieldChanged(latest, draft, field));
+    if (!pending.length) return { status: "saved", entry: latest };
+    const conflicts = pending.filter((field) => fieldChanged(latest, base, field) &&
+      (!approved || fieldChanged(latest, approved, field)));
+    if (conflicts.length) {
+      if (!await confirmConflicts(conflicts)) return { status: "cancelled" };
+      approved = latest;
+      // 用户确认期间可能又有更新或删除；只授权覆盖已经看到的冲突值。
+      continue;
+    }
+
+    const entry = { ...latest };
+    for (const field of pending) copyFields(entry, draft, EDIT_FIELDS[field]);
+    try {
+      await nt.storage.set(key, toStored(entry));
+      return { status: "saved", entry };
+    } catch (err) {
+      await waitToRetryWrite(err, attempt++);
     }
   }
 }

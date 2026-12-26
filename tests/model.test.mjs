@@ -356,6 +356,77 @@ export default async function runModelTests(m, i18n, lunar, entryDate, zodiac) {
     try { await m.saveEntry(sample); } catch { threw = true; }
     eq([threw, calls], [true, 1], "forbidden 等非瞬时错误立即抛出，不重试");
   }
+  // 编辑以打开时的记录为共同基准，只写用户真正改过的内容。
+  {
+    const base = m.normalizeEntry({ ...sample, remind: [0, 3] });
+    const draft = { ...base, name: "我的名称", remind: [...base.remind] };
+    const external = { ...base, note: "别处的备注", remind: [7], archived: true, pinned: true, order: 8 };
+    let latest;
+    let writes;
+    let prompts;
+    const reset = (entry) => { latest = entry; writes = 0; prompts = []; };
+    const decide = (answer) => async (fields) => { prompts.push(fields); return answer; };
+    const store = async (key, value) => { writes++; latest = value; };
+    globalThis.nt.storage = { get: async () => latest, set: store };
+
+    reset(external);
+    let result = await m.saveEditedEntry(base, draft, decide(false));
+    eq([result.status, latest.name, latest.note, latest.remind, latest.archived, latest.pinned, latest.order, writes, prompts],
+       ["saved", draft.name, external.note, [7], true, true, 8, 1, []], "编辑合并保留未改的外部备注、提醒、归档、置顶与排序");
+
+    reset(external);
+    result = await m.saveEditedEntry(base, base, decide(false));
+    eq([result.status, result.entry.note, writes, prompts], ["saved", external.note, 0, []], "未改表单不写旧值，只返回最新条目");
+
+    reset({ ...external, name: draft.name });
+    result = await m.saveEditedEntry(base, draft, decide(false));
+    eq([result.status, writes, prompts], ["saved", 0, []], "两端修改为相同值时无需确认或重复写入");
+
+    const conflicting = { ...external, name: "外部名称" };
+    reset(conflicting);
+    result = await m.saveEditedEntry(base, draft, decide(false));
+    eq([result.status, latest.name, writes, prompts], ["cancelled", conflicting.name, 0, [["name"]]], "同字段冲突取消时不写入");
+
+    reset(conflicting);
+    result = await m.saveEditedEntry(base, draft, async (fields) => {
+      prompts.push(fields);
+      latest = { ...latest, note: "确认期间的新备注" };
+      return true;
+    });
+    eq([result.status, latest.name, latest.note, latest.archived, writes, prompts],
+       ["saved", draft.name, "确认期间的新备注", true, 1, [["name"]]], "确认仅覆盖冲突，仍合并确认期间的其他修改");
+
+    reset(conflicting);
+    result = await m.saveEditedEntry(base, draft, async (fields) => {
+      prompts.push(fields);
+      if (prompts.length !== 1) return false;
+      latest = { ...latest, name: "确认期间的新名称" };
+      return true;
+    });
+    eq([result.status, latest.name, writes, prompts],
+       ["cancelled", "确认期间的新名称", 0, [["name"], ["name"]]], "同一冲突字段再次变化需要重新确认");
+
+    reset({ ...base, repeat: "yearly" });
+    result = await m.saveEditedEntry(base, { ...base, date: "2031-02-03" }, decide(false));
+    eq([result.status, writes, prompts], ["cancelled", 0, [["schedule"]]], "相关日程字段按组检测冲突");
+
+    reset(undefined);
+    result = await m.saveEditedEntry(base, draft, decide(true));
+    eq([result.status, writes, prompts], ["missing", 0, []], "保存前已删的条目不复活");
+
+    reset(conflicting);
+    result = await m.saveEditedEntry(base, draft, async () => { latest = undefined; return true; });
+    eq([result.status, writes], ["missing", 0], "冲突确认期间已删的条目不复活");
+
+    reset(base);
+    globalThis.nt.storage.set = async () => {
+      writes++;
+      latest = undefined;
+      throw Object.assign(new Error("conflict"), { code: "conflict" });
+    };
+    result = await m.saveEditedEntry(base, draft, decide(true));
+    eq([result.status, writes, prompts], ["missing", 1, []], "宿主写入失败后的重试先重读，绝不将已知删除写回");
+  }
   restoreSleep();
   globalThis.nt.storage = original;
 
