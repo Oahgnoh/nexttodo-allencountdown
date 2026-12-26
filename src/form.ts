@@ -4,24 +4,16 @@ import {
   ICON_SHAPES,
   REMIND_OFFSETS,
   type Entry,
-  type EntryType,
   type RemindOffset,
   type Repeat,
   type Timing,
   ageOf,
   cardDisplayOf,
   dateStr,
-  defaultIcon,
   entryEditKey,
   isValidDate,
-  newEntry,
-  normalizeBadge,
-  normalizeColor,
   normalizeRemind,
-  normalizeShape,
   parseDate,
-  saveEditedEntry,
-  saveEntry,
   todayStart,
 } from "./model";
 import {
@@ -48,34 +40,26 @@ import {
   solarYearOption,
   t,
 } from "./i18n";
-import { ENTRY_ICONS, iconEl, normalizeIcon } from "./icons";
+import { ENTRY_ICONS, iconEl } from "./icons";
 import { cap, el, ntEl } from "./dom";
-import { savedRemindEnabled, savedRemindTime, savedShape, saveShape, savedUseBadge } from "./prefs";
+import { savedRemindEnabled, savedRemindTime, saveShape, savedUseBadge } from "./prefs";
 import { stampBadge } from "./badge";
+import type { FormCloseResult, FormSaveError } from "./form-dialog-data";
 
 const REPEATS: Repeat[] = ["none", "daily", "weekly", "monthly", "yearly"];
 const ANNIVERSARY_REPEATS: Repeat[] = ["none", "yearly"];
 
-export interface FormCloseResult {
-  /** 保存成功后的条目。 */
-  saved?: Entry;
-  /** 取消时若有未保存改动，带回草稿用于底部撤销恢复。 */
-  discarded?: Entry;
-}
-
 export interface FormSheetOptions {
-  entry: Entry | null;
-  presetType?: EntryType;
-  /** 从底部撤销恢复时带回的草稿，优先于 entry / 新建默认值。 */
+  initial: Entry;
+  /** 从撤销、保存失败或冲突取消恢复的草稿。 */
   initialDraft?: Entry;
-  nextOrder(): number;
-  /** 关闭时回调：保存返回保存后的条目，放弃改动时带回草稿。 */
-  onClose(result: FormCloseResult | null): void;
+  saveError?: FormSaveError;
+  onDraft(draft: Entry): void;
+  onClose(result: FormCloseResult): Promise<void>;
 }
 
 export interface FormSheet {
-  /** 由外部（返回手势、Esc）关闭浮层。 */
-  close(): void;
+  back(): void;
 }
 
 /** 表单顶部的实时摘要：天数语义 + 周年/周岁，纪念日倒计时与卡片保持同一套展示。 */
@@ -105,53 +89,24 @@ function onEnter(node: HTMLElement, fn: () => void) {
   });
 }
 
-/**
- * 新建 / 编辑浮层：盖在插件页面（iframe 区域）底部，背景主页仍然可见。
- * 宿主的顶部标题栏在 iframe 之外、插件无法覆盖，所以这里不再画整窗遮罩，
- * 只让面板带自身投影浮起，避免出现「只有下半截变暗」的断层。
- */
+/** 新建/编辑对话框的内容；标题、遮罩和入场动画由宿主绘制。 */
 export function showForm(opts: FormSheetOptions): FormSheet {
-  const base = opts.entry;
-  const isNew = !base;
-  const draft: Entry = opts.initialDraft
-    ? { ...opts.initialDraft }
-    : base
-      ? { ...base }
-      : newEntry(opts.presetType ?? "anniversary", opts.nextOrder());
-  draft.icon = normalizeIcon(draft.icon || "", defaultIcon(draft.type));
-  draft.color = normalizeColor(draft.color, draft.type);
-  draft.shape = isNew ? savedShape() : normalizeShape(draft.shape);
-  draft.badge = normalizeBadge(draft.badge);
-  draft.startDayOne = draft.startDayOne === true;
-  draft.remind = normalizeRemind(draft.remind);
-  const title = t(isNew ? `create${cap(draft.type)}` : `edit${cap(draft.type)}`);
-
+  const draft: Entry = { ...(opts.initialDraft ?? opts.initial) };
+  const initialKey = entryEditKey(opts.initial);
+  let lastCheckpointKey = entryEditKey(draft);
+  const checkpoint = () => {
+    const key = entryEditKey(draft);
+    if (key === lastCheckpointKey) return;
+    lastCheckpointKey = key;
+    opts.onDraft(draft);
+  };
   let busy = false;
   let closed = false;
   let choosing = false;
 
-  const overlay = el("div", "overlay form-overlay");
-  const sheet = el("section", "sheet form-sheet");
-  sheet.setAttribute("role", "dialog");
-  sheet.setAttribute("aria-modal", "true");
-  sheet.setAttribute("aria-label", title);
-
-  const head = el("div", "sheet-head");
-  head.append(el("h2", "sheet-title", title));
-  const closeBtn = el("button", "sheet-close");
-  closeBtn.type = "button";
-  closeBtn.setAttribute("aria-label", t("close"));
-  closeBtn.append(iconEl("x", 20));
-  // 保存中不允许关闭，避免写入完成时界面已换回主页、结果丢失
-  closeBtn.addEventListener("click", () => {
-    if (!busy) finish(null);
-  });
-  head.append(closeBtn);
-  sheet.append(head);
-
-  const body = el("div", "sheet-body");
+  const sheet = el("section", "host-form-content");
+  const body = el("div");
   sheet.append(body);
-  overlay.append(sheet);
 
   const page = el("div", "edit-page");
 
@@ -212,6 +167,7 @@ export function showForm(opts: FormSheetOptions): FormSheet {
   };
   nameInput.addEventListener("input", () => {
     draft.name = nameInput.value;
+    checkpoint();
     syncNameHeight();
     if (!errName.hidden) {
       errName.hidden = true;
@@ -224,6 +180,7 @@ export function showForm(opts: FormSheetOptions): FormSheet {
   const summary = el("div", "hero-summary");
   summary.setAttribute("aria-live", "polite");
   const updateSummary = () => {
+    checkpoint();
     summary.textContent = summaryOf(draft);
   };
   updateSummary();
@@ -250,6 +207,7 @@ export function showForm(opts: FormSheetOptions): FormSheet {
   };
   const selectIcon = (name: string) => {
     draft.icon = name;
+    checkpoint();
     preview.replaceChildren(iconEl(name, 28));
     syncSelected();
   };
@@ -284,6 +242,7 @@ export function showForm(opts: FormSheetOptions): FormSheet {
     b.append(el("span", "color-dot"));
     b.addEventListener("click", () => {
       draft.color = c;
+      checkpoint();
       preview.dataset.color = c;
       syncOptions();
     });
@@ -301,6 +260,7 @@ export function showForm(opts: FormSheetOptions): FormSheet {
     b.append(el("span", `shape-glyph shape-${sh}`), el("span", undefined, t(`shape${cap(sh)}`)));
     b.addEventListener("click", () => {
       draft.shape = sh;
+      checkpoint();
       preview.dataset.shape = sh;
       saveShape(sh);
       syncOptions();
@@ -360,7 +320,12 @@ export function showForm(opts: FormSheetOptions): FormSheet {
     if (iconSheet.classList.contains("open")) closeIconSheet();
   });
   const onEscape = (ev: KeyboardEvent) => {
-    if (ev.key !== "Escape" || busy) return;
+    if (ev.key !== "Escape") return;
+    if (busy) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      return;
+    }
     if (iconSheet.classList.contains("open")) {
       ev.preventDefault();
       ev.stopPropagation();
@@ -474,6 +439,7 @@ export function showForm(opts: FormSheetOptions): FormSheet {
       b.textContent = t(`badge${cap(tone)}`);
       b.addEventListener("click", () => {
         draft.badge = tone;
+        checkpoint();
         syncBadge();
       });
       badgeButtons.push(b);
@@ -549,12 +515,11 @@ export function showForm(opts: FormSheetOptions): FormSheet {
     return normalizeSolar({ year: base.getFullYear(), month: base.getMonth() + 1, day: base.getDate() });
   };
 
-  // 日期选择弹窗：窄屏底部抽屉、宽屏居中卡片
+  // 在宿主弹窗的滚动区内展开日期选择器，避免另一个抽屉被 iframe 裁切。
   const pickerOverlay = el("div", "picker-overlay");
   pickerOverlay.hidden = true;
   const pickerSheet = el("section", "sheet picker-sheet");
-  pickerSheet.setAttribute("role", "dialog");
-  pickerSheet.setAttribute("aria-modal", "true");
+  pickerSheet.setAttribute("role", "group");
   pickerSheet.tabIndex = -1;
   const pkHead = el("div", "sheet-head picker-sheet-head");
   const pkTitle = el("h2", "sheet-title");
@@ -581,9 +546,6 @@ export function showForm(opts: FormSheetOptions): FormSheet {
   pkActions.append(pkCancel, pkOk);
   pickerSheet.append(pkHead, pickerBody, pkActions);
   pickerOverlay.append(pickerSheet);
-  pickerOverlay.addEventListener("click", (ev) => {
-    if (ev.target === pickerOverlay) closePicker(true);
-  });
 
   function updatePickerHint() {
     if (pickerKind === "lunar" && lunarState) {
@@ -708,17 +670,23 @@ export function showForm(opts: FormSheetOptions): FormSheet {
     const title = t(kind === "lunar" ? "lunarPickerTitle" : "solarPickerTitle");
     pkTitle.textContent = title;
     pickerSheet.setAttribute("aria-label", title);
+    dateRow.after(pickerOverlay);
     pickerOverlay.hidden = false;
     renderPicker();
     updatePickerHint();
-    requestAnimationFrame(() => pickerSheet.focus({ preventScroll: true }));
+    requestAnimationFrame(() => {
+      if (pickerKind !== kind) return;
+      pickerSheet.focus({ preventScroll: true });
+      pickerSheet.scrollIntoView({ block: "nearest" });
+    });
   }
 
   function closePicker(focusBack = false) {
     if (!pickerKind) return;
     pickerKind = null;
     pickerOverlay.hidden = true;
-    if (focusBack) dateRow.focus({ preventScroll: true });
+    pickerOverlay.remove();
+    if (focusBack) dateRow.focus();
   }
 
   function confirmPicker() {
@@ -900,6 +868,7 @@ export function showForm(opts: FormSheetOptions): FormSheet {
     b.addEventListener("click", () => {
       const cur = draft.remind;
       draft.remind = normalizeRemind(cur.includes(offset) ? cur.filter((x) => x !== offset) : [...cur, offset]);
+      checkpoint();
       syncRemind();
     });
     offsetButtons.push(b);
@@ -909,6 +878,7 @@ export function showForm(opts: FormSheetOptions): FormSheet {
   noneBtn.textContent = t("remindChipNone");
   noneBtn.addEventListener("click", () => {
     draft.remind = [];
+    checkpoint();
     syncRemind();
   });
   remindChoices.append(noneBtn);
@@ -947,6 +917,7 @@ export function showForm(opts: FormSheetOptions): FormSheet {
   };
   noteInput.addEventListener("input", () => {
     draft.note = noteInput.value;
+    checkpoint();
     syncNoteHeight();
   });
   noteCard.append(noteHead, noteInput);
@@ -957,21 +928,21 @@ export function showForm(opts: FormSheetOptions): FormSheet {
   const cancel = ntEl("nt-button", "d-cancel");
   cancel.setAttribute("variant", "text");
   cancel.textContent = t("cancel");
-  cancel.addEventListener("click", () => {
-    if (!busy) finish(null);
-  });
+  cancel.addEventListener("click", () => discard());
   actions.append(cancel);
   const saveButton = ntEl("nt-button", "d-save");
   saveButton.textContent = t("save");
   saveButton.addEventListener("click", () => void commit());
   actions.append(saveButton);
   page.append(actions);
+  if (opts.saveError) {
+    hero.after(errSubmit);
+    setError(errSubmit, t(opts.saveError));
+  }
 
   body.append(page);
   sheet.tabIndex = -1;
-  document.body.append(overlay, pickerOverlay);
-  document.body.classList.add("form-open");
-  sheet.focus({ preventScroll: true });
+  document.body.append(sheet);
   syncNameHeight();
   syncNoteHeight();
   const onResize = () => {
@@ -979,37 +950,16 @@ export function showForm(opts: FormSheetOptions): FormSheet {
     syncNoteHeight();
   };
   window.addEventListener("resize", onResize);
-  // 恢复被取消的编辑时，仍与第一次打开时的记录比较，不能把恢复的草稿当成已保存内容。
-  const initialKey = entryEditKey(base ?? draft);
-
   // 新建时不自动聚焦名称输入框，避免移动端一打开表单就弹出输入法
 
-  // 点击面板外的透明区域取消（不穿透点击下层列表）
-  overlay.addEventListener("click", (ev) => {
-    if (ev.target === overlay && !busy) finish(null);
-  });
-  overlay.addEventListener("pointerdown", (ev) => {
-    if (ev.target === overlay) ev.preventDefault();
-  });
-
-  function finish(result: FormCloseResult | null) {
-    if (closed) return;
-    closed = true;
-    document.removeEventListener("keydown", onEscape, true);
-    window.removeEventListener("resize", onResize);
-    overlay.remove();
-    pickerOverlay.remove();
-    document.body.classList.remove("form-open");
-    // 取消时若有未保存改动，把草稿交回主页显示「恢复」撤销条，避免误触遮罩 / × 丢内容
-    const out = result ?? (entryEditKey(draft) !== initialKey ? { discarded: { ...draft } } : null);
-    opts.onClose(out);
+  function discard() {
+    void finish({ kind: "discard", draft: entryEditKey(draft) === initialKey ? null : { ...draft } });
   }
 
-  async function commit() {
+  function commit() {
     if (busy || closed || choosing || pickerOpen()) return;
     clearErrors();
-    const name = draft.name.trim();
-    if (!name) {
+    if (!draft.name.trim()) {
       setError(errName, t("nameRequired"));
       nameInput.setAttribute("aria-invalid", "true");
       nameInput.focus();
@@ -1019,52 +969,43 @@ export function showForm(opts: FormSheetOptions): FormSheet {
       setError(errDate, t("dateRequired"));
       return;
     }
-    const submitted = {
-      ...draft,
-      name: base && draft.name === base.name ? base.name : name,
-      note: base && draft.note === base.note ? base.note : draft.note.trim(),
-    };
-    const focusBefore = document.activeElement;
+    void finish({ kind: "submit", draft: { ...draft } });
+  }
+
+  async function finish(result: FormCloseResult) {
+    if (busy || closed) return;
     busy = true;
     sheet.focus({ preventScroll: true });
     body.inert = true;
-    closeBtn.disabled = true;
     saveButton.setAttribute("disabled", "");
     saveButton.setAttribute("aria-busy", "true");
-    let failure = "";
     try {
-      if (base) {
-        const result = await saveEditedEntry(base, submitted, (fields) => nt.ui.confirm(t("saveConflict", {
-          fields: fields.map((field) => t(field === "schedule" ? "saveScheduleField" : field)).join(", "),
-        })));
-        if (result.status === "missing") failure = t("saveMissing");
-        if (result.status === "saved") finish({ saved: result.entry });
-      } else {
-        await saveEntry(submitted);
-        finish({ saved: submitted });
-      }
+      await opts.onClose(result);
+      closed = true;
+      document.removeEventListener("keydown", onEscape, true);
+      window.removeEventListener("resize", onResize);
     } catch {
-      failure = t("saveFailed");
-    } finally {
       busy = false;
       body.inert = false;
-      closeBtn.disabled = false;
       saveButton.removeAttribute("disabled");
       saveButton.removeAttribute("aria-busy");
-      if (!closed) {
-        if (failure) {
-          setError(errSubmit, failure);
-          errSubmit.focus();
-        } else if (focusBefore instanceof HTMLElement) {
-          focusBefore.focus({ preventScroll: true });
-        }
-      }
+      setError(errSubmit, t("formCloseFailed"));
+      errSubmit.focus();
     }
   }
 
   return {
-    close() {
-      if (!busy) finish(null);
+    back() {
+      if (busy || closed || choosing) return;
+      if (pickerOpen()) {
+        closePicker(true);
+        return;
+      }
+      if (iconSheet.classList.contains("open")) {
+        closeIconSheet(true);
+        return;
+      }
+      discard();
     },
   };
 }

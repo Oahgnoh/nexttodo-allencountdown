@@ -183,6 +183,8 @@ const DICT: Record<string, Pair> = {
   nameRequired: ["请输入名称", "Please enter a name"],
   dateRequired: ["请选择日期", "Please choose a date"],
   saveFailed: ["保存失败，请重试", "Couldn't save. Please try again"],
+  formOpenFailed: ["无法打开表单，请重试", "Couldn't open the form. Please try again"],
+  formCloseFailed: ["表单未能关闭，内容仍在，请重试", "Couldn't close the form. Your changes are still here; please try again"],
   saveMissing: ["这条记录已被删除，无法保存。你的草稿仍保留在此表单中。", "This entry was deleted and can no longer be saved. Your draft is still in this form."],
   saveConflict: ["此条目在别处也改了：{fields}。确定后，这些冲突项使用你的版本，其他改动会合并。取消则不保存，保留草稿。", "This entry was also edited elsewhere: {fields}. Confirm to use your version for these conflicts and merge the other changes. Cancel to keep your draft without saving."],
   saveScheduleField: ["类型和日程规则", "type and date rules"],

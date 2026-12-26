@@ -15,6 +15,7 @@ import {
   effectiveCustomOrder,
   loadEntries,
   mergeCustomOrder,
+  newEntry,
   nextAgeOf,
   nextAnniversaryOf,
   normalizeBadge,
@@ -44,7 +45,7 @@ import { entryDateLabel } from "./entry-date";
 import { iconEl, normalizeIcon } from "./icons";
 import { syncContext } from "./env";
 import { cap, el, ntEl } from "./dom";
-import { type FormSheet, showForm } from "./form";
+import { runFormDialog } from "./form-dialog-data";
 import { stampBadge } from "./badge";
 import { zodiacPill } from "./zodiac-badge";
 import {
@@ -53,6 +54,7 @@ import {
   loadPrefs,
   savedCustomOrder,
   savedFilter,
+  savedShape,
   savedSort,
   savedUseBadge,
   saveCustomOrder,
@@ -80,8 +82,8 @@ let sortMode: SortMode = "timeAsc";
 /** 当前正在查看详情的条目。 */
 let detail: Entry | null = null;
 
-/** 当前打开的新建/编辑浮层。 */
-let formSheet: FormSheet | null = null;
+/** 新建或编辑由宿主对话框承载；主页只记录是否打开。 */
+let formOpen = false;
 
 /** 关闭详情后把焦点还给触发它的卡片。 */
 let restoreFocusId: string | null = null;
@@ -128,6 +130,7 @@ async function confirmDialog(text: string): Promise<boolean> {
 
 /** 返回手势 / 返回键的统一出口：宿主 nt.ui.onBack 与旧版 history 回退共用。 */
 function handleOverlayBack() {
+  if (formOpen) return;
   const top = overlayTokens.pop();
   if (!top) return;
   backReleases.delete(top);
@@ -136,8 +139,7 @@ function handleOverlayBack() {
     // 详情页上的操作菜单不单独占用宿主返回层（否则宿主顶栏返回按钮文字会变成条目名），
     // 宿主这次弹出的是详情层，这里把详情层补回去，停留在详情页
     if (detail) detailToken = pushOverlayEntry(detail.name);
-  } else if (formSheet) formSheet.close();
-  else if (detail) {
+  } else if (detail) {
     detailToken = null;
     closeDetailInternal();
   }
@@ -458,7 +460,7 @@ let sortMenuOpen = false;
 
 /** 排序菜单优先使用宿主的原生下拉菜单（nt.ui.choose）；旧宿主没有该接口时退化为点击循环切换。 */
 async function pickSort(btn: HTMLElement) {
-  if (sortMenuOpen || formSheet || detail) return;
+  if (sortMenuOpen || formOpen || detail) return;
   const prev = sortMode;
   let picked: string | null = null;
   try {
@@ -508,7 +510,7 @@ function listHost(): HTMLElement {
     "scroll",
     () => {
       // 表单打开时列表仍在背后，不要覆盖已记录的位置
-      if (!detail && !formSheet) listScroll = host.scrollTop;
+      if (!detail && !formOpen) listScroll = host.scrollTop;
     },
     { passive: true },
   );
@@ -1038,7 +1040,7 @@ document.addEventListener(
   true,
 );
 document.addEventListener("keydown", (ev) => {
-  if (ev.key !== "Escape") return;
+  if (ev.key !== "Escape" || formOpen) return;
   if (drag) {
     ev.preventDefault();
     cancelDrag();
@@ -1046,7 +1048,6 @@ document.addEventListener("keydown", (ev) => {
     return;
   }
   if (closeActions) closeActions();
-  else if (formSheet) formSheet.close();
   else if (detail) closeDetail();
   else {
     const open = app.querySelector<HTMLElement>(".fab-wrap.open");
@@ -1093,7 +1094,7 @@ function dismissFab() {
 }
 
 function openDetail(entry: Entry) {
-  if (formSheet || detail) return;
+  if (formOpen || detail) return;
   clearUndo();
   dismissFab();
   listScroll = listScrollTop();
@@ -1109,11 +1110,11 @@ function openDetail(entry: Entry) {
 /** 通知点击直达：后台收到点击后写本设备标记，主页在启动后短时间内多查几次，接住后台稍晚写下的标记。 */
 let tapOpening = false;
 async function checkReminderTap() {
-  if (tapOpening || formSheet || detail) return;
+  if (tapOpening || formOpen || detail) return;
   tapOpening = true;
   try {
     const entryId = await takeReminderTap();
-    if (!entryId || formSheet || detail) return;
+    if (!entryId || formOpen || detail) return;
     const found = entries.find((e) => e.id === entryId && !e.archived);
     if (found) openDetail(found);
   } finally {
@@ -1578,71 +1579,63 @@ async function showActions(at: Element, entry: Entry, anchor?: MenuAnchor, opts:
   } finally {
     at.classList.remove("pressing");
     // 菜单关闭后焦点可能落回 body：还给对应卡片（已删除时回到新建按钮）；表单/详情打开时不抢焦点
-    if (!formSheet && !detail && (!document.activeElement || document.activeElement === document.body)) {
+    if (!formOpen && !detail && (!document.activeElement || document.activeElement === document.body)) {
       focusById(entry.id);
     }
   }
 }
 
-/** 新建/编辑浮层：盖在插件页面底部，主页或详情仍然可见；保存后刷新列表并定位条目。 */
-function openForm(
+/** 打开全窗宿主对话框；保存后刷新列表并定位条目。 */
+async function openForm(
   entry: Entry | null,
   presetType?: EntryType,
   adoptToken: string | null = null,
-  restoreDraft?: Entry,
+  restore?: { initial: Entry; draft: Entry },
 ) {
-  if (formSheet) return;
+  dropOverlayEntry(adoptToken);
+  if (formOpen) return;
   clearUndo();
   dismissFab();
   // 从详情进入编辑时保留详情的滚动与背后画面，保存或取消后回到详情
   if (!detail) listScroll = listScrollTop();
-  const isNew = !entry;
-  const token = adoptToken ?? pushOverlayEntry(entry ? t("edit") : t("add"));
+  const type = entry?.type ?? restore?.initial.type ?? presetType ?? "anniversary";
+  const initial = restore?.initial ?? entry ?? { ...newEntry(type, nextOrder()), shape: savedShape() };
+  formOpen = true;
   app.inert = true;
-  formSheet = showForm({
-    entry,
-    presetType,
-    initialDraft: restoreDraft,
-    nextOrder,
-    onClose(result) {
-      formSheet = null;
-      app.inert = false;
-      if (result?.saved) toast(t("savedToast"));
-      dropOverlayEntry(token);
-      const reopen = (draft: Entry) => openForm(entry, presetType, null, draft);
-      // 表单打开期间宿主广播过数据变化：保存分支的 reload 会读到最新数据，取消分支补一次同步
-      const hadDeferred = syncDeferred;
-      syncDeferred = false;
-      if (detail) {
-        if (result?.saved) {
-          void reload({ keepScroll: true }).then(() => {
-            app.querySelector<HTMLElement>(".detail-overlay")?.focus({ preventScroll: true });
-          });
-        } else {
-          if (result?.discarded) showDraftUndo(() => reopen(result.discarded!));
-          const refocus = () => app.querySelector<HTMLElement>(".detail-overlay")?.focus({ preventScroll: true });
-          // 有暂存的外部改动时先重读重绘，再把焦点还给重绘后的详情浮层
-          if (hadDeferred) void reload({ keepScroll: true }).then(refocus);
-          else refocus();
-        }
-        return;
-      }
-      if (result?.saved) {
-        const saved = result.saved;
-        // 在别的分类下新建后，切回「所有」，确保刚保存的条目看得见（并记住这份偏好）
-        if (isNew && filter !== "all" && filter !== saved.type) {
-          filter = "all";
-          saveFilter("all");
-          listScroll = 0;
-        }
-        void reload({ keepScroll: true }).then(() => focusById(saved.id, true, true));
-      } else {
-        if (hadDeferred) scheduleSync(0);
-        if (result?.discarded) showDraftUndo(() => reopen(result.discarded!));
-        focusById(entry?.id ?? null);
-      }
-    },
-  });
+  let saved: Entry | null = null;
+  let discarded: Entry | null = null;
+  try {
+    const result = await runFormDialog(t(entry ? `edit${cap(type)}` : `create${cap(type)}`), initial, !entry, restore?.draft);
+    saved = result.saved;
+    discarded = result.discarded;
+    if (result.openFailed) toast(t("formOpenFailed"));
+  } finally {
+    formOpen = false;
+    app.inert = false;
+  }
+
+  const hadDeferred = syncDeferred;
+  syncDeferred = false;
+  if (saved) toast(t("savedToast"));
+  if (discarded) {
+    const draft = discarded;
+    showDraftUndo(() => void openForm(entry, presetType, null, { initial, draft }));
+  }
+  if (detail) {
+    if (saved || hadDeferred) await reload({ keepScroll: true });
+    app.querySelector<HTMLElement>(".detail-overlay")?.focus({ preventScroll: true });
+  } else if (saved) {
+    if (!entry && filter !== "all" && filter !== saved.type) {
+      filter = "all";
+      saveFilter("all");
+      listScroll = 0;
+    }
+    await reload({ keepScroll: true });
+    focusById(saved.id, true, true);
+  } else {
+    if (hadDeferred) scheduleSync(0);
+    focusById(entry?.id ?? null);
+  }
 }
 
 let reloadBusy = false;
@@ -1730,7 +1723,7 @@ function scheduleSync(delay: number) {
   if (syncTimer) return;
   syncTimer = window.setTimeout(() => {
     syncTimer = 0;
-    if (formSheet) {
+    if (formOpen) {
       syncDeferred = true;
       return;
     }
@@ -1755,7 +1748,7 @@ document.addEventListener("visibilitychange", () => {
 });
 // 从宿主设置页返回时窗口重新获得焦点，也同步一次存储
 window.addEventListener("focus", () => {
-  if (formSheet || document.visibilityState === "hidden") return;
+  if (formOpen || document.visibilityState === "hidden") return;
   scheduleSync(150);
   void checkReminderTap();
 });

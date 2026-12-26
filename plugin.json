@@ -10,7 +10,7 @@
   "author": {
     "name": "Oahgnoh"
   },
-  "version": "1.58.2",
+  "version": "1.59.0",
   "api": "1.6",
   "cards": {
     "css": "cards.css"
@@ -52,6 +52,10 @@
     {
       "id": "all",
       "file": "dialog.html"
+    },
+    {
+      "id": "entry-form",
+      "file": "entry-form.html"
     }
   ],
   "settings": "settings.html",

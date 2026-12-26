@@ -1077,6 +1077,34 @@ body.form-open {
   outline: none;
 }
 
+/* 宿主负责对话框高度和滚动；iframe 的文档高度必须随表单内容增长。 */
+html.host-form,
+html.host-form body {
+  height: auto;
+  overflow: visible;
+}
+
+.host-form-content {
+  outline: none;
+}
+
+.host-form .picker-overlay:not([hidden]) {
+  position: static;
+  display: block;
+  padding: 0;
+  background: none;
+  animation: none;
+}
+
+.host-form .picker-sheet {
+  max-width: none;
+  max-height: none;
+  padding-bottom: 0;
+  border-radius: 0;
+  box-shadow: none;
+  animation: none;
+}
+
 @keyframes fade-in {
   from {
     opacity: 0;
