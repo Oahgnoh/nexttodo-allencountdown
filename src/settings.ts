@@ -36,7 +36,7 @@ import {
   PANEL_STYLES,
 } from "./prefs";
 import { REMIND_MAX, reminderStatus, syncReminders } from "./reminders";
-import { CARD_SLOTS, cardStatus, isListCardSlot, syncCards } from "./cards";
+import { CARD_SLOTS, syncCards } from "./cards";
 import { iconEl, normalizeIcon } from "./icons";
 import { syncContext } from "./env";
 import { cap, el, ntEl } from "./dom";
@@ -64,8 +64,8 @@ let loadFailed = false;
 let selectionSync: (() => void) | null = null;
 /** 重绘提醒区块后登记的排程状态刷新函数。 */
 let refreshReminderStatus: (() => Promise<void>) | null = null;
-/** 重绘卡片区块后登记的卡片状态刷新函数。 */
-let refreshCardStatus: (() => Promise<void>) | null = null;
+/** 同步偏好后刷新三行当前选择。 */
+let refreshCardEntries: (() => void) | null = null;
 
 function runSelectionSync() {
   if (selectionSync) selectionSync();
@@ -363,6 +363,11 @@ function cardSection(): HTMLElement {
     return id ? entries.find((e) => e.id === id && !e.archived) : undefined;
   };
   const entryValues: HTMLElement[] = [];
+  const refreshEntries = () => {
+    entryValues.forEach((value, slot) => {
+      value.textContent = pickedEntry(slot)?.name ?? t("cardEntryValueAuto");
+    });
+  };
 
   for (let slot = 0; slot < CARD_SLOTS; slot++) {
     const n = slot + 1;
@@ -382,10 +387,6 @@ function cardSection(): HTMLElement {
     card.append(entryRow);
     entryValues.push(entryValue);
 
-    const syncEntryValue = () => {
-      const found = pickedEntry(slot);
-      entryValue.textContent = found ? found.name : t("cardEntryValueAuto");
-    };
     const pickEntry = async () => {
       if (typeof nt.ui?.choose !== "function") return;
       const current = pickedEntry(slot)?.id ?? "";
@@ -406,9 +407,8 @@ function cardSection(): HTMLElement {
       const next = picked === auto ? "" : picked;
       if (next === savedCardEntry(slot)) return;
       saveCardEntry(slot, next);
-      syncEntryValue();
-      await syncCards();
-      await refreshStatus();
+      refreshEntries();
+      void syncCards();
     };
     entryRow.addEventListener("click", () => void pickEntry());
     entryRow.addEventListener("keydown", (ev) => {
@@ -421,43 +421,16 @@ function cardSection(): HTMLElement {
       entryRow.setAttribute("aria-disabled", "true");
       entryRow.removeAttribute("tabindex");
     }
-    syncEntryValue();
   }
 
-  const status = el("p", "settings-card-status");
-  card.append(status);
   section.append(card);
-
-  async function refreshStatus() {
-    if (!status.isConnected) return;
-    entryValues.forEach((_, slot) => {
-      const found = pickedEntry(slot);
-      entryValues[slot].textContent = found ? found.name : t("cardEntryValueAuto");
-    });
-    const st = await cardStatus();
-    if (!status.isConnected) return;
-    if (!st.supported) {
-      status.textContent = t("cardUnsupported");
-    } else if (!st.enabled) {
-      status.textContent = t("cardStatusOff");
-    } else if (st.cards.every((c) => !c)) {
-      status.textContent = t("cardStatusNone");
-    } else {
-      status.textContent = st.cards.map((c, slot) => {
-        if (!c) return isListCardSlot(slot) ? t("cardListEmpty") : t("cardSlotEmpty", { n: slot + 1 });
-        if (isListCardSlot(slot)) return [c.title, c.text].filter(Boolean).join("\n");
-        return [c.title, c.value, c.text?.replace(/\s*\n\s*/g, " · ")]
-          .filter(Boolean).join(" · ");
-      }).join("\n");
-    }
-  }
-  refreshCardStatus = refreshStatus;
+  refreshCardEntries = refreshEntries;
 
   sw.addEventListener("change", () => {
     saveCardEnabled(sw.checked);
-    void syncCards().then(refreshStatus);
+    void syncCards();
   });
-  void refreshStatus();
+  refreshEntries();
   return section;
 }
 
@@ -745,7 +718,7 @@ function batchSection(): HTMLElement {
 function draw() {
   selectionSync = null;
   refreshReminderStatus = null;
-  refreshCardStatus = null;
+  refreshCardEntries = null;
   const scrollY = window.scrollY;
   const page = el("div", "settings-page");
   page.append(panelSection());
@@ -797,9 +770,7 @@ async function reload(): Promise<boolean> {
   void syncReminders().then(() => {
     if (refreshReminderStatus) return refreshReminderStatus();
   });
-  void syncCards().then(() => {
-    if (refreshCardStatus) return refreshCardStatus();
-  });
+  void syncCards().then(() => refreshCardEntries?.());
   return true;
 }
 
