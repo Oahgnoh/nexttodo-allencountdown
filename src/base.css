@@ -44,16 +44,10 @@ html,
 body {
   margin: 0;
   padding: 0;
-  font-family: var(--nt-font);
-  font-size: var(--nt-font-size);
-  line-height: var(--nt-line-height);
-  color: var(--nt-text);
   /* 不设置背景：iframe 透明，宿主主题的背景（壁纸、渐变、纸张纹理、玻璃）自然透进来 */
 }
 
 body {
-  -webkit-font-smoothing: antialiased;
-  -webkit-text-size-adjust: 100%;
   -webkit-user-select: none;
   user-select: none;
   cursor: default;
@@ -67,14 +61,6 @@ input {
 
 body.modal-open {
   overflow: hidden;
-}
-
-button,
-input,
-textarea {
-  font-family: inherit;
-  font-size: inherit;
-  color: inherit;
 }
 
 .ico {

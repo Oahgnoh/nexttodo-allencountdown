@@ -656,7 +656,6 @@ html[data-layout="wide"] .picker-sheet {
   border-radius: 100px;
   background: transparent;
   color: var(--nt-text-variant);
-  font-family: inherit;
   font-size: 13px;
   font-weight: 500;
   line-height: 1.2;
@@ -743,7 +742,6 @@ html[data-layout="wide"] .picker-sheet {
   -webkit-appearance: none;
   appearance: none;
   border: 0;
-  font-family: inherit;
   cursor: pointer;
   opacity: 0.72;
   outline: 1.5px solid transparent;
