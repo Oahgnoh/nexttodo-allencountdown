@@ -10,8 +10,8 @@
   "author": {
     "name": "Oahgnoh"
   },
-  "version": "1.62.4",
-  "api": "1.6",
+  "version": "1.63.0",
+  "api": "1.10",
   "cards": {
     "css": "cards.css"
   },
@@ -60,6 +60,17 @@
   ],
   "settings": "settings.html",
   "background": "background.html",
+  "shortcuts": [
+    {
+      "id": "add",
+      "title": {
+        "zh": "快速新建倒数",
+        "en": "Quick countdown"
+      },
+      "icon": "icon.svg",
+      "file": "quick.html"
+    }
+  ],
   "agent": {
     "about": {
       "zh": "管理倒数日、纪念日和生日，不创建普通待办。CLI 用 nexttodo plugins --json 返回的完整插件 ID，不猜短名。新增直接调用 add_entries，无需查样本、存储、安装包或源码。改删先用 list_entries 查 ID，同名请用户区分。日期用 YYYY-MM-DD；生日未知出生年直接用 MM-DD，不追问、不补占位年，不计算年龄。提醒沿用插件总开关和时间。",

@@ -1,0 +1,97 @@
+/* 快捷入口：小窗内只放「快速新建」这一件事，高度随内容，只用 --nt-* 主题变量。 */
+
+html[data-scheme="dark"] { color-scheme: dark; }
+html[data-scheme="light"] { color-scheme: light; }
+
+.q {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  padding: 4px 2px 2px;
+}
+
+.q-kinds {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.q-kind,
+.q-chip,
+.q-save {
+  min-height: 44px;
+}
+
+.q-chip {
+  padding: 0 4px;
+}
+
+.q-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.q-label {
+  font-size: 0.8125em;
+  font-weight: 600;
+  color: var(--nt-text-variant);
+}
+
+.q-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--nt-outline-variant);
+  border-radius: var(--nt-radius-small);
+  background: var(--nt-surface);
+  color: var(--nt-text);
+  font: inherit;
+}
+
+.q-input::placeholder {
+  color: var(--nt-outline);
+}
+
+.q-input:focus {
+  outline: 2px solid var(--nt-primary);
+  outline-offset: 1px;
+  border-color: var(--nt-primary);
+}
+
+.q-chips {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-top: -4px;
+}
+
+.q-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 12px;
+  border-radius: var(--nt-radius-small);
+  background: var(--nt-surface-low);
+}
+
+.q-summary b {
+  font-size: 1.125em;
+  color: var(--nt-primary);
+}
+
+.q-summary span {
+  font-size: 0.8125em;
+  color: var(--nt-text-variant);
+}
+
+.q-error {
+  font-size: 0.875em;
+  color: var(--nt-error);
+}
+
+.q-save {
+  width: 100%;
+  margin-top: 2px;
+}
