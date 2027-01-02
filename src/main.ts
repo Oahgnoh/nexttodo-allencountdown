@@ -1757,6 +1757,8 @@ window.addEventListener("focus", () => {
 });
 
 syncContext();
+// 主页只有纵向列表与拖动手柄，没有横向翻页，交给宿主识别右滑拉出左栏
+nt.ui.sidebarSwipe(true);
 // 横竖屏或宽度变化跨越 480px 时，同步英文分类标签的缩写/完整写法
 function syncTabLabels() {
   const compact = !wideQuery.matches;
