@@ -184,18 +184,6 @@ input:focus-visible,
   }
 }
 
-/* 首屏内容到位时的一次性轻柔入场，各页面共用 */
-@keyframes view-appear {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
 .undo-text {
   min-width: 0;
   overflow: hidden;

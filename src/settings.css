@@ -4,10 +4,6 @@
    卡片、行、按钮跟随深浅色与玻璃主题。
    ============================================================ */
 
-.settings-page.view-appear {
-  animation: view-appear var(--motion-base) var(--ease-out);
-}
-
 .settings-page {
   display: flex;
   flex-direction: column;
