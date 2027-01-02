@@ -4,6 +4,10 @@
    卡片、行、按钮跟随深浅色与玻璃主题。
    ============================================================ */
 
+.settings-page.view-appear {
+  animation: view-appear var(--motion-base) var(--ease-out);
+}
+
 .settings-page {
   display: flex;
   flex-direction: column;
@@ -137,7 +141,7 @@
   border-top: 0.5px solid var(--nt-outline-variant);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-  transition: background 0.15s;
+  transition: background var(--motion-fast);
 }
 
 .settings-entry-row:focus-visible {
@@ -199,7 +203,7 @@
   min-height: 62px;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-  transition: background 0.15s;
+  transition: background var(--motion-fast);
 }
 
 .settings-action-row:focus-visible {
@@ -335,7 +339,7 @@
   cursor: pointer;
   -webkit-appearance: none;
   appearance: none;
-  transition: background 0.15s;
+  transition: background var(--motion-fast);
 }
 
 .settings-link:active {
@@ -361,7 +365,7 @@
   min-height: 64px;
   padding: 10px var(--nt-space);
   cursor: pointer;
-  transition: background 0.15s;
+  transition: background var(--motion-fast);
 }
 
 .pick-row:active {
@@ -396,7 +400,7 @@
   cursor: pointer;
   -webkit-appearance: none;
   appearance: none;
-  transition: background 0.12s, border-color 0.12s;
+  transition: background var(--motion-fast), border-color var(--motion-fast);
 }
 
 .pick-box::after {
@@ -406,7 +410,7 @@
   border: solid var(--nt-on-primary);
   border-width: 0 2px 2px 0;
   transform: rotate(45deg) translate(-1px, -1px) scale(0);
-  transition: transform 0.12s cubic-bezier(0.2, 0.9, 0.25, 1);
+  transition: transform var(--motion-fast) var(--ease-out);
 }
 
 .pick-box:checked {
@@ -454,7 +458,7 @@
   -webkit-backdrop-filter: var(--nt-card-backdrop, none);
   backdrop-filter: var(--nt-card-backdrop, none);
   pointer-events: auto;
-  animation: undo-in 0.2s cubic-bezier(0.2, 0.9, 0.25, 1);
+  animation: undo-in var(--motion-base) var(--ease-out);
 }
 
 .batch-bar-text {
@@ -490,7 +494,7 @@
   cursor: pointer;
   -webkit-appearance: none;
   appearance: none;
-  transition: opacity 0.15s;
+  transition: opacity var(--motion-fast);
 }
 
 .batch-delete-btn:active {

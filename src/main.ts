@@ -75,6 +75,10 @@ const app = document.querySelector<HTMLElement>("#app")!;
 const wideQuery = window.matchMedia("(min-width: 480px)");
 
 let entries: Entry[] = [];
+/** 条目是否已完成首次读取：未就绪时只画骨架，绝不把「还没读到」误报成「还没有日子」。 */
+let dataReady = false;
+/** 首屏骨架换成真实列表时只播一次轻柔入场，后续数据刷新不再重播。 */
+let firstListPaint = true;
 /** 上次绘制时的数据签名（日期 + 条目内容）：数据事件/回前台重读后若没变化就不重绘，避免无谓重建与闪动。 */
 let entriesSignature: string | null = null;
 let filter: Filter = "all";
@@ -534,8 +538,35 @@ function announce(text: string) {
   }, 30);
 }
 
+/** 与真实卡片同构的加载骨架：只占位，不给出「没有条目」的结论。 */
+function skeletonCard(): HTMLElement {
+  const item = el("div", "card-item skeleton-card");
+  item.setAttribute("aria-hidden", "true");
+  const card = el("div", "card");
+  const badge = el("span", "sk-badge");
+  const body = el("span", "sk-body");
+  body.append(el("span", "sk-line sk-name"), el("span", "sk-line sk-meta"));
+  const num = el("span", "sk-num");
+  card.append(badge, body, num);
+  item.append(card);
+  return item;
+}
+
 function list(today: Date): HTMLElement {
+  // 数据尚未就绪：画与卡片等高的骨架，避免宿主切换进页面时先闪一下空状态文字
+  if (!dataReady) {
+    const wrap = el("div", "list");
+    const group = el("div", "cards skeleton-cards");
+    for (let i = 0; i < 3; i++) group.append(skeletonCard());
+    wrap.append(group);
+    return wrap;
+  }
   const wrap = el("div", "list");
+  if (firstListPaint) {
+    firstListPaint = false;
+    wrap.classList.add("list-appear");
+    wrap.addEventListener("animationend", () => wrap.classList.remove("list-appear"), { once: true });
+  }
   const shown = visibleEntries(today);
   if (!shown.length) {
     const emptyWrap = el("div", "empty-wrap");
@@ -1642,14 +1673,15 @@ async function openForm(
 }
 
 let reloadBusy = false;
-let reloadPending: { opts: { keepScroll?: boolean }; waiters: Array<(ok: boolean) => void> } | null = null;
+type ReloadOpts = { keepScroll?: boolean; prefsLoaded?: boolean };
+let reloadPending: { opts: ReloadOpts; waiters: Array<(ok: boolean) => void> } | null = null;
 
 /**
  * 重新读取条目并重绘。并发触发时合并成「当前这次 + 最多一次补刷」；
  * 排队中的调用方会等到补刷完成后再继续（例如保存后定位新条目）；
  * 读取失败只保留当前画面并记一条警告，不抛成未处理异常，下次事件会自动重试。
  */
-function reload(opts: { keepScroll?: boolean } = {}): Promise<boolean> {
+function reload(opts: ReloadOpts = {}): Promise<boolean> {
   if (reloadBusy) {
     if (!reloadPending) reloadPending = { opts: { ...opts }, waiters: [] };
     else Object.assign(reloadPending.opts, opts);
@@ -1658,15 +1690,17 @@ function reload(opts: { keepScroll?: boolean } = {}): Promise<boolean> {
   return runReload(opts);
 }
 
-async function runReload(opts: { keepScroll?: boolean }): Promise<boolean> {
+async function runReload(opts: ReloadOpts): Promise<boolean> {
   reloadBusy = true;
   let ok = true;
   try {
-    await loadPrefs();
+    // 启动时已读过偏好，跳过重复读盘，缩短首屏关键路径
+    if (!opts.prefsLoaded) await loadPrefs();
     sortMode = savedSort();
     const next = await loadEntries();
     const sig = `${dateStr(todayStart())}|${savedUseBadge()}|${sortMode}|${savedCustomOrder().join(",")}|${JSON.stringify(next)}`;
     entries = next;
+    dataReady = true;
     // 条目有变化时立即重排本设备的提醒（后台也会滚动补排，这里让编辑后马上生效）
     void syncReminders();
     void syncCards();
@@ -1772,6 +1806,8 @@ wideQuery.addEventListener("change", syncTabLabels);
 nt.on("data", () => scheduleSync(60));
 nt.on("context", () => {
   syncContext();
+  // 首次读取完成前不重绘：否则会用空数组得出「还没有日子」的错误结论
+  if (!dataReady) return;
   draw({ keepScroll: true, rebuild: true });
 });
 
@@ -1779,7 +1815,7 @@ async function start(attempt = 0) {
   await loadPrefs();
   filter = savedFilter();
   sortMode = savedSort();
-  const ok = await reload();
+  const ok = await reload({ prefsLoaded: true });
   if (!ok && attempt < 2) {
     // 启动瞬间存储偶发不可用（例如刚从上一次后台清理中恢复）：先画出界面骨架再重试
     if (!app.querySelector(".page")) void draw();
@@ -1792,4 +1828,6 @@ async function start(attempt = 0) {
   // 通知点击打开插件后，等后台把点击事件交过来并写下标记
   scheduleReminderTapChecks();
 }
+// 同步先画出与卡片等高的骨架：切换进页面时立刻有结构，不必等存储往返
+draw();
 void start();

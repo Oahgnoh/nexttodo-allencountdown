@@ -56,7 +56,7 @@
   cursor: pointer;
   -webkit-appearance: none;
   appearance: none;
-  transition: background 0.15s;
+  transition: background var(--motion-fast);
 }
 
 .panel-all:active {
@@ -153,7 +153,7 @@
   cursor: pointer;
   -webkit-appearance: none;
   appearance: none;
-  transition: color 0.15s, background 0.15s;
+  transition: color var(--motion-fast), background var(--motion-fast);
 }
 
 /* 视觉只有 32×34，热区向左扩到约 44×44，且不超出面板右边缘 */
@@ -318,7 +318,7 @@
   cursor: pointer;
   -webkit-appearance: none;
   appearance: none;
-  transition: color 0.15s, background 0.15s;
+  transition: color var(--motion-fast), background var(--motion-fast);
 }
 
 .ph-all::after {

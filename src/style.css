@@ -74,17 +74,22 @@ body {
   flex-direction: column;
 }
 
-/* 分类切换时列表的方向感入场：淡入并轻微横移，避免内容生硬跳变 */
+/* 首屏骨架换成真实列表时只播一次：轻微上浮淡入，不打断阅读 */
+.list.list-appear {
+  animation: view-appear var(--motion-base) var(--ease-out);
+}
+
+/* 分类切换时列表的方向感入场：位移克制、快起柔停，避免生硬跳变 */
 .list.switch-next {
-  animation: list-in-next 0.22s cubic-bezier(0.2, 0.9, 0.25, 1);
+  animation: list-in-next var(--motion-base) var(--ease-out);
 }
 .list.switch-prev {
-  animation: list-in-prev 0.22s cubic-bezier(0.2, 0.9, 0.25, 1);
+  animation: list-in-prev var(--motion-base) var(--ease-out);
 }
 @keyframes list-in-next {
   from {
     opacity: 0;
-    transform: translateX(14px);
+    transform: translateX(10px);
   }
   to {
     opacity: 1;
@@ -94,11 +99,61 @@ body {
 @keyframes list-in-prev {
   from {
     opacity: 0;
-    transform: translateX(-14px);
+    transform: translateX(-10px);
   }
   to {
     opacity: 1;
     transform: none;
+  }
+}
+
+/* 读取骨架：与真实卡片同高同间距，只占位不报「空」，微弱呼吸提示正在加载 */
+.skeleton-card {
+  pointer-events: none;
+  animation: sk-breathe 1.3s ease-in-out infinite;
+}
+.skeleton-cards .card::after {
+  display: none;
+}
+.sk-badge {
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--nt-outline-variant);
+}
+.sk-body {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  flex-direction: column;
+  gap: 8px;
+}
+.sk-line,
+.sk-num {
+  border-radius: 6px;
+  background: var(--nt-outline-variant);
+}
+.sk-name {
+  width: 40%;
+  height: 12px;
+}
+.sk-meta {
+  width: 62%;
+  height: 10px;
+}
+.sk-num {
+  flex: 0 0 52px;
+  height: 22px;
+  border-radius: 7px;
+}
+@keyframes sk-breathe {
+  0%,
+  100% {
+    opacity: 0.5;
+  }
+  50% {
+    opacity: 1;
   }
 }
 
@@ -152,7 +207,7 @@ body {
   z-index: 0;
   background: var(--nt-press);
   opacity: 0;
-  transition: opacity 0.15s;
+  transition: opacity var(--motion-fast) var(--ease-standard);
   pointer-events: none;
 }
 
@@ -503,12 +558,13 @@ body {
   align-items: flex-end;
   /* 容器本身不拦截点击：隐藏的菜单区域不能挡住下面最后一张卡片，只有按钮与展开的菜单可点 */
   pointer-events: none;
-  transition: bottom 0.22s cubic-bezier(0.2, 0.9, 0.25, 1);
+  /* 用 transform 抬升而不是动画 bottom：只走合成层，不触发重排 */
+  transition: transform var(--motion-base) var(--ease-out);
 }
 
 /* 撤销条显示时把悬浮按钮抬到它上方，避免两者重叠 */
 body.has-undo .fab-wrap {
-  bottom: calc(var(--nt-space) + 68px + env(safe-area-inset-bottom, 0px));
+  transform: translateY(-68px);
 }
 
 /* 同 NextTodo 的悬浮新建按钮 .fab */
@@ -530,11 +586,13 @@ body.has-undo .fab-wrap {
   white-space: nowrap;
   box-shadow: var(--nt-card-edge);
   pointer-events: auto;
-  transition: background 0.2s, color 0.2s, opacity 0.15s;
+  transition: background var(--motion-fast), color var(--motion-fast),
+    opacity var(--motion-fast), transform var(--motion-fast) var(--ease-out);
 }
 
 .fab-main:active {
   opacity: 0.88;
+  transform: scale(0.97);
 }
 
 /* 悬停时用文字色薄薄罩一层，同 NextTodo .fab */
@@ -545,7 +603,7 @@ body.has-undo .fab-wrap {
 }
 
 .fab-icon {
-  transition: transform 0.2s cubic-bezier(0.2, 0.9, 0.25, 1);
+  transition: transform var(--motion-base) var(--ease-out);
 }
 
 .fab-wrap.open .fab-main {
@@ -575,7 +633,8 @@ body.has-undo .fab-wrap {
   opacity: 0;
   transform: translateY(8px) scale(0.96);
   transform-origin: bottom right;
-  transition: opacity 0.16s, transform 0.18s cubic-bezier(0.2, 0.9, 0.25, 1), visibility 0.18s;
+  transition: opacity var(--motion-fast) var(--ease-out),
+    transform var(--motion-base) var(--ease-out), visibility var(--motion-base);
 }
 
 .fab-wrap.open .fab-menu {
@@ -599,7 +658,7 @@ body.has-undo .fab-wrap {
   font-size: 15px;
   font-weight: 500;
   text-align: left;
-  transition: background 0.15s;
+  transition: background var(--motion-fast);
 }
 
 .fab-option:active {
@@ -658,7 +717,7 @@ body.has-undo .fab-wrap {
 
 /* 入场只做位移、不做透明度渐显：详情替换列表的瞬间内容即完整可见，不会先闪一下空白 */
 .detail-overlay.enter {
-  animation: detail-in 0.24s cubic-bezier(0.2, 0.9, 0.25, 1);
+  animation: detail-in var(--motion-base) var(--ease-out);
 }
 
 .detail-overlay:focus,
@@ -668,7 +727,7 @@ body.has-undo .fab-wrap {
 
 @keyframes detail-in {
   from {
-    transform: translateX(18px);
+    transform: translateX(12px);
   }
   to {
     transform: none;
@@ -699,7 +758,7 @@ body.has-undo .fab-wrap {
   border-radius: 50%;
   background: none;
   color: var(--nt-text-variant);
-  transition: background 0.15s;
+  transition: background var(--motion-fast);
 }
 
 .detail-bar-btn:active {
@@ -731,7 +790,7 @@ body.has-undo .fab-wrap {
   backdrop-filter: blur(6px);
   -webkit-appearance: none;
   appearance: none;
-  transition: background 0.15s;
+  transition: background var(--motion-fast);
 }
 
 .detail-hero-more:active {
@@ -991,7 +1050,7 @@ body.has-undo .fab-wrap {
   overflow: hidden;
   -webkit-appearance: none;
   appearance: none;
-  transition: background 0.15s;
+  transition: background var(--motion-fast);
 }
 
 .detail-edit-btn:active {
@@ -1029,13 +1088,14 @@ body.has-undo .fab-wrap {
   box-shadow: var(--nt-card-edge), 0 12px 32px color-mix(in srgb, var(--nt-outline) 26%, transparent);
   -webkit-backdrop-filter: var(--nt-card-backdrop, none);
   backdrop-filter: var(--nt-card-backdrop, none);
-  animation: action-in 0.16s cubic-bezier(0.2, 0.9, 0.25, 1);
+  animation: action-in var(--motion-fast) var(--ease-out);
+  transform-origin: top right;
 }
 
 @keyframes action-in {
   from {
     opacity: 0;
-    transform: scale(0.96);
+    transform: scale(0.98) translateY(-4px);
   }
   to {
     opacity: 1;
@@ -1062,7 +1122,7 @@ body.has-undo .fab-wrap {
   font-weight: 500;
   line-height: 1.4;
   text-align: left;
-  transition: background 0.15s;
+  transition: background var(--motion-fast);
 }
 
 .action-item:active {
@@ -1196,7 +1256,7 @@ body.has-undo .fab-wrap {
     color: var(--nt-text-variant);
     opacity: 0;
     pointer-events: none;
-    transition: opacity 0.15s, background 0.15s;
+    transition: opacity var(--motion-fast), background var(--motion-fast);
     transform: translateY(-50%);
     -webkit-appearance: none;
     appearance: none;
@@ -1370,7 +1430,7 @@ body.has-undo .fab-wrap {
   backdrop-filter: var(--nt-card-backdrop, none);
   -webkit-appearance: none;
   appearance: none;
-  transition: background 0.15s, color 0.15s, border-color 0.15s;
+  transition: background var(--motion-fast), color var(--motion-fast), border-color var(--motion-fast);
 }
 
 /* 视觉 36px，热区扩到 44px，满足触控目标尺寸 */
@@ -1435,7 +1495,7 @@ body.has-undo .fab-wrap {
   -webkit-appearance: none;
   appearance: none;
   transform: translateY(-50%);
-  transition: background 0.15s, color 0.15s;
+  transition: background var(--motion-fast), color var(--motion-fast);
   -webkit-touch-callout: none;
 }
 

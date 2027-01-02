@@ -5,6 +5,16 @@
    只用主题变量与 color-mix()，无硬编码颜色或字体。
    ============================================================ */
 
+/* 统一动效基准：入场用快起柔停的减速曲线，状态变化用干脆的标准曲线；
+   时间与曲线只在此处定义，各页面复用，避免不同动画节奏互相打架。 */
+:root {
+  --motion-fast: 140ms;
+  --motion-base: 220ms;
+  --motion-slow: 300ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+}
+
 * {
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
@@ -160,17 +170,29 @@ input:focus-visible,
   -webkit-backdrop-filter: var(--nt-card-backdrop, none);
   backdrop-filter: var(--nt-card-backdrop, none);
   pointer-events: auto;
-  animation: undo-in 0.2s cubic-bezier(0.2, 0.9, 0.25, 1);
+  animation: undo-in var(--motion-base) var(--ease-out);
 }
 
 @keyframes undo-in {
   from {
-    transform: translateY(12px);
+    transform: translateY(10px);
     opacity: 0;
   }
   to {
     transform: none;
     opacity: 1;
+  }
+}
+
+/* 首屏内容到位时的一次性轻柔入场，各页面共用 */
+@keyframes view-appear {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
   }
 }
 
@@ -194,7 +216,7 @@ input:focus-visible,
   color: var(--nt-primary);
   font-size: 14px;
   font-weight: 600;
-  transition: background 0.15s;
+  transition: background var(--motion-fast) var(--ease-standard);
 }
 
 .undo-btn:active {

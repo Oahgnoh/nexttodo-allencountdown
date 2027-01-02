@@ -23,7 +23,7 @@ html.host-form body {
 
 @keyframes sheet-up {
   from {
-    transform: translateY(28px);
+    transform: translateY(20px);
     opacity: 0;
   }
   to {
@@ -118,7 +118,7 @@ html.host-form body {
   display: grid;
   place-items: center;
   border-radius: 50%;
-  transition: transform 0.15s cubic-bezier(0.2, 0.9, 0.25, 1);
+  transition: transform var(--motion-fast) var(--ease-out);
   background: var(--entry-tint, color-mix(in srgb, var(--entry-color, var(--nt-chart-2)) 16%, var(--nt-group)));
   color: var(--entry-ink, color-mix(in srgb, var(--entry-color, var(--nt-chart-2)) 68%, var(--nt-text)));
 }
@@ -165,7 +165,7 @@ html.host-form body {
   overflow-wrap: anywhere;
   -webkit-appearance: none;
   appearance: none;
-  transition: border-color 0.15s;
+  transition: border-color var(--motion-fast);
 }
 
 .name-input::placeholder {
@@ -213,7 +213,7 @@ html.host-form body {
   overflow: hidden;
   overscroll-behavior: contain;
   background: color-mix(in srgb, var(--nt-text) 32%, transparent);
-  animation: fade-in 0.18s ease;
+  animation: fade-in var(--motion-base) var(--ease-out);
 }
 
 html[data-scheme="dark"] .picker-overlay {
@@ -260,7 +260,7 @@ html .picker-viewport.measuring .picker-sheet {
   overflow-y: auto;
   overscroll-behavior: contain;
   padding-bottom: env(safe-area-inset-bottom, 0px);
-  animation: sheet-up 0.26s cubic-bezier(0.2, 0.9, 0.25, 1);
+  animation: sheet-up var(--motion-slow) var(--ease-out);
 }
 
 .picker-sheet:focus,
@@ -340,7 +340,7 @@ html[data-layout="wide"] .picker-sheet {
   border-radius: var(--nt-radius);
   box-shadow: 0 0 0 1px var(--nt-outline-variant), 0 10px 32px color-mix(in srgb, var(--nt-outline) 24%, transparent);
   padding-bottom: 0;
-  animation: fade-in 0.18s ease;
+  animation: fade-in var(--motion-base) var(--ease-out);
 }
 
 /* 备注输入卡片 */
@@ -476,7 +476,7 @@ html[data-layout="wide"] .picker-sheet {
   width: 64%;
   max-width: 22px;
   aspect-ratio: 1;
-  transition: box-shadow 0.12s;
+  transition: box-shadow var(--motion-fast);
 }
 
 .swatch-btn.selected .color-dot {
@@ -501,7 +501,7 @@ html[data-layout="wide"] .picker-sheet {
   font-size: 13px;
   font-weight: 500;
   line-height: 1;
-  transition: border-color 0.12s, background 0.12s, color 0.12s;
+  transition: border-color var(--motion-fast), background var(--motion-fast), color var(--motion-fast);
 }
 
 @media (hover: hover) {
@@ -543,7 +543,7 @@ html[data-layout="wide"] .picker-sheet {
   box-shadow: var(--nt-card-edge);
   -webkit-backdrop-filter: var(--nt-card-backdrop, none);
   backdrop-filter: var(--nt-card-backdrop, none);
-  transition: max-height 0.26s cubic-bezier(0.2, 0.9, 0.25, 1), opacity 0.18s ease, margin 0.26s ease;
+  transition: max-height var(--motion-slow) var(--ease-out), opacity var(--motion-base) var(--ease-out), margin var(--motion-slow) var(--ease-out);
 }
 
 .icon-sheet.open {
@@ -573,7 +573,7 @@ html[data-layout="wide"] .picker-sheet {
   border-radius: var(--nt-radius-small);
   background: none;
   color: var(--nt-text-variant);
-  transition: border-color 0.12s, background 0.12s, color 0.12s;
+  transition: border-color var(--motion-fast), background var(--motion-fast), color var(--motion-fast);
 }
 
 @media (hover: hover) {
@@ -661,7 +661,7 @@ html[data-layout="wide"] .picker-sheet {
   line-height: 1.2;
   cursor: pointer;
   touch-action: manipulation;
-  transition: background 0.15s, color 0.15s, border-color 0.15s;
+  transition: background var(--motion-fast), color var(--motion-fast), border-color var(--motion-fast);
 }
 
 .remind-choice:active {
@@ -746,7 +746,7 @@ html[data-layout="wide"] .picker-sheet {
   opacity: 0.72;
   outline: 1.5px solid transparent;
   outline-offset: 1.5px;
-  transition: opacity 0.12s, outline-color 0.12s;
+  transition: opacity var(--motion-fast), outline-color var(--motion-fast);
 }
 
 .badge-choice.selected {

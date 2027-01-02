@@ -47,6 +47,10 @@ installNeutralTokens();
 const app = document.querySelector<HTMLElement>("#app")!;
 
 let entries: Entry[] = [];
+/** 数据首次读取完成前不重绘，避免宿主 context 事件让空状态先闪一下。 */
+let dataReady = false;
+/** 首屏内容到位时只播一次入场，后续刷新不重播。 */
+let firstPaint = true;
 /** 上次绘制时的数据签名：数据事件重读后内容没变就不重绘，避免整页重建与滚动/焦点跳动。 */
 let entriesSignature: string | null = null;
 const selected = new Set<string>();
@@ -737,6 +741,11 @@ function draw() {
   }
 
   page.append(el("div", "undo-host"));
+  if (firstPaint) {
+    firstPaint = false;
+    page.classList.add("view-appear");
+    page.addEventListener("animationend", () => page.classList.remove("view-appear"), { once: true });
+  }
   app.replaceChildren(page);
   // 数据刷新重绘后保持原来的滚动位置（条目变少时浏览器会自动夹紧）
   if (scrollY > 0) window.scrollTo(0, scrollY);
@@ -748,6 +757,7 @@ function draw() {
 async function reload(): Promise<boolean> {
   try {
     entries = await loadEntries();
+    dataReady = true;
     loadFailed = false;
   } catch (err) {
     console.warn("[countdown] 设置页读取数据失败，稍后重试", err);
@@ -794,6 +804,7 @@ function scheduleSync(delay: number) {
 syncContext();
 nt.on("context", () => {
   syncContext();
+  if (!dataReady) return;
   draw();
 });
 nt.on("data", () => scheduleSync(80));
